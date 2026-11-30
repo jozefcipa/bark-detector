@@ -1,0 +1,6 @@
+- name: Bark detector
+  hosts: pi
+  become: true
+  roles:
+    - { role: base, tags: base }
+    - { role: audio, tags: audio }

@@ -1,0 +1,14 @@
+timezone: Europe/Prague
+
+# journald cap on the SD card
+journald_max_use: 50M
+
+# ALSA id of the USB sound card (`cat /proc/asound/cards`, the name in brackets)
+audio_card: Device
+audio_card_rate: 48000
+
+# Mic capture gain, 0-35 on the Vention/C-Media card. This file is the source of truth:
+# try levels with `just mixer`, then put the value here (provision re-applies it).
+mic_capture_volume: 20
+# The card's AGC pumps the level up in silence and squashes barks; keep it off for steady scores.
+mic_agc: false

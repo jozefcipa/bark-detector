@@ -1,0 +1,22 @@
+# libasound2-plugins provides the speexrate resampler used by asound.conf
+- name: Install audio packages
+  ansible.builtin.apt:
+    name: [alsa-utils, libportaudio2, libasound2-plugins]
+
+- name: Define the bark_mic ALSA device
+  ansible.builtin.template:
+    src: asound.conf.j2
+    dest: /etc/asound.conf
+    mode: '0644'
+
+- name: Set mic capture gain and AGC
+  ansible.builtin.shell: |
+    set -e
+    before=$(amixer -c {{ audio_card }} contents)
+    amixer -c {{ audio_card }} -q cset name='Mic Capture Switch' on
+    amixer -c {{ audio_card }} -q cset name='Mic Capture Volume' {{ mic_capture_volume }}
+    amixer -c {{ audio_card }} -q cset name='Auto Gain Control' {{ 'on' if mic_agc else 'off' }}
+    [ "$before" = "$(amixer -c {{ audio_card }} contents)" ] || echo changed
+  register: mixer
+  changed_when: "'changed' in mixer.stdout"
+  notify: store mixer levels

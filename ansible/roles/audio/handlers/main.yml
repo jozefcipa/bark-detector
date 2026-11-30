@@ -1,0 +1,3 @@
+# alsa-restore.service reloads this state on boot
+- name: store mixer levels
+  ansible.builtin.command: alsactl store
