@@ -1,0 +1,151 @@
+// Dev-only stand-in for the Python detector's HTTP API, so the dashboard can be built
+// before the Pi side exists. Fake history for 90 days; a fake dog barks for 20 s every 90 s.
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { Episode, State } from '../src/api.ts'
+import { dateKey, dayRange, nowTs, quietWindows, shiftDay } from '../src/time.ts'
+
+const DAY = 86400
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+const settings = { quiet_from: '22:00', quiet_to: '07:00' }
+let override: boolean | null = null
+let overrideUntil = 0
+let stoppedEpisode: number | null = null
+let testUntil = 0
+
+const inSchedule = (t: number) =>
+  quietWindows(t - 1, t + 1, settings.quiet_from, settings.quiet_to).some(([a, b]) => a <= t && t < b)
+
+// Next schedule start/end times after t
+const boundaries = (t: number) =>
+  quietWindows(t, t + 3 * DAY, settings.quiet_from, settings.quiet_to).flat().filter((b) => b > t)
+
+const episodes: Episode[] = []
+for (let t = nowTs() - 90 * DAY; t < nowTs() - 300; t += 600 + Math.random() * 6 * 3600) {
+  const hour = new Date(t * 1000).getHours()
+  if (hour < 6 && Math.random() < 0.8) {
+    continue
+  }
+  const duration = 3 + Math.random() ** 3 * 240
+  episodes.push({
+    id: episodes.length + 1,
+    start_ts: t,
+    end_ts: t + duration,
+    duration_s: duration,
+    hits: Math.max(2, Math.round(duration * 1.2)),
+    peak_score: 0.5 + Math.random() * 0.48,
+    quiet: inSchedule(t),
+    led_stopped: Math.random() < 0.06,
+  })
+}
+
+function state(): State {
+  const t = nowTs()
+  if (override !== null && t >= overrideUntil) {
+    override = null
+  }
+  const scheduled = inSchedule(t)
+  const quiet = override ?? scheduled
+  const cycle = t % 90
+  const barking = cycle < 20
+  const episodeStart = barking ? t - cycle : null
+  const ledStopped = episodeStart !== null && stoppedEpisode === episodeStart
+  const testActive = t < testUntil
+  // A manual override lasts until the next boundary, after which the schedule keeps the same
+  // state until the boundary after that, so the visible state flips at b[1]
+  const b = boundaries(t)
+  return {
+    barking,
+    episode_start: episodeStart,
+    score: barking ? 0.6 + Math.random() * 0.35 : Math.random() * 0.15,
+    led_on: testActive || (barking && !quiet && !ledStopped),
+    led_stopped: ledStopped,
+    test_active: testActive,
+    quiet,
+    quiet_reason: override !== null ? 'manual' : scheduled ? 'schedule' : null,
+    quiet_until: (override !== null ? b[1] : b[0]) ?? null,
+    ...settings,
+  }
+}
+
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify(body))
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let raw = ''
+  for await (const chunk of req) {
+    raw += chunk
+  }
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    return typeof parsed === 'object' && parsed !== null ? parsed as Record<string, unknown> : {}
+  } catch {
+    return {}
+  }
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const route = `${req.method} ${url.pathname}`
+
+  if (route === 'GET /api/state') {
+    return json(res, 200, state())
+  }
+  if (route === 'GET /api/episodes') {
+    const to = Number(url.searchParams.get('to') ?? nowTs())
+    const from = Number(url.searchParams.get('from') ?? to - DAY)
+    return json(res, 200, {
+      from,
+      to,
+      episodes: episodes.filter((e) => e.end_ts > from && e.start_ts < to),
+    })
+  }
+  if (route === 'GET /api/stats') {
+    const to = url.searchParams.get('to') ?? dateKey(new Date())
+    const from = url.searchParams.get('from') ?? shiftDay(to, -29)
+    if (!DATE.test(from) || !DATE.test(to) || from > to) {
+      return json(res, 400, { error: 'from and to must be YYYY-MM-DD, from <= to' })
+    }
+    const days = []
+    for (let date = from; date <= to && days.length < 366; date = shiftDay(date, 1)) {
+      const [start, end] = dayRange(date)
+      const inDay = episodes.filter((e) => e.start_ts >= start && e.start_ts < end)
+      days.push({ date, episodes: inDay.length, barking_s: inDay.reduce((sum, e) => sum + e.duration_s, 0) })
+    }
+    return json(res, 200, { days })
+  }
+  if (route === 'POST /api/led/stop') {
+    const s = state()
+    if (s.led_on && !s.test_active) {
+      stoppedEpisode = s.episode_start
+    }
+    return json(res, 200, state())
+  }
+  if (route === 'POST /api/led/test') {
+    testUntil = nowTs() + 3
+    return json(res, 200, state())
+  }
+  if (route === 'POST /api/quiet') {
+    const { on } = await readBody(req)
+    if (typeof on !== 'boolean') {
+      return json(res, 400, { error: 'Body must be {"on": true | false}' })
+    }
+    const t = nowTs()
+    override = on === inSchedule(t) ? null : on
+    overrideUntil = boundaries(t)[0] ?? Infinity
+    return json(res, 200, state())
+  }
+  if (route === 'PUT /api/settings') {
+    const { quiet_from, quiet_to } = await readBody(req)
+    if (typeof quiet_from !== 'string' || typeof quiet_to !== 'string' || !HM.test(quiet_from) || !HM.test(quiet_to)) {
+      return json(res, 400, { error: 'quiet_from and quiet_to must be HH:MM' })
+    }
+    Object.assign(settings, { quiet_from, quiet_to })
+    override = null
+    return json(res, 200, state())
+  }
+  json(res, 404, { error: `No route for ${route}` })
+}).listen(Number(process.env.PORT ?? 8090))

@@ -1,0 +1,149 @@
+import { Link, NavLink, Outlet } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import { useLiveState, type Episode } from './api'
+import { fmtDuration, fmtPercent, fmtTime, fmtWhen, hourTicks, quietWindows } from './time'
+
+export function Layout() {
+  const { t } = useTranslation()
+  const { data } = useLiveState()
+  return (
+    <div className='app'>
+      <header className='topbar'>
+        <Link to='/' className='brand'>
+          <DogHead on={data?.led_on ?? false} />
+          {t('app.name')}
+        </Link>
+        <nav aria-label={t('nav.label')}>
+          <NavLink to='/' end>{t('nav.live')}</NavLink>
+          <NavLink to='/history'>{t('nav.history')}</NavLink>
+          <NavLink to='/settings'>{t('nav.settings')}</NavLink>
+        </nav>
+      </header>
+      <main>
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
+// The app icon's dog head; glows while the LED is on
+function DogHead({ on }: { on: boolean }) {
+  return (
+    <svg className={on ? 'brand-icon on' : 'brand-icon'} viewBox='141 24 96 96' aria-hidden='true'>
+      <circle cx='180' cy='72' r='28' fill='var(--dog-fur)' />
+      <path d='M166 52 C 150 54, 143 78, 151 99 C 162 97, 171 80, 175 57 Z' fill='var(--dog-ear)' />
+      <path d='M198 90 C 210 90, 222 89, 226 88 C 222 96, 210 100, 198 98 Z' fill='var(--dog-light-dark)' />
+      <path d='M196 64 C 214 62, 228 68, 231 79 C 232 87, 221 92, 199 92 Z' fill='var(--dog-light)' />
+      <ellipse cx='229' cy='73' rx='6' ry='5' fill='var(--dog-ink)' />
+      <circle cx='190' cy='64' r='4' fill='var(--dog-ink)' />
+    </svg>
+  )
+}
+
+export function LedChip({ on }: { on: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <span className={on ? 'led-chip on' : 'led-chip'}>
+      <span className={on ? 'led-dot on' : 'led-dot'} aria-hidden='true' />
+      {t(on ? 'led.on' : 'led.off')}
+    </span>
+  )
+}
+
+export function QueryError({ error }: { error: Error }) {
+  const { t } = useTranslation()
+  return (
+    <p className='notice error'>
+      {t('app.unreachable')}
+      <small>{error.message}</small>
+    </p>
+  )
+}
+
+type TimelineProps = {
+  from: number
+  to: number
+  episodes: Episode[]
+  quietFrom: string
+  quietTo: string
+}
+
+// Bars are full height and as wide as the episode lasted; hover or focus shows how long.
+export function Timeline({ from, to, episodes, quietFrom, quietTo }: TimelineProps) {
+  const { t } = useTranslation()
+  const span = to - from
+  const clamp = (ts: number) => Math.min(Math.max(ts, from), to)
+  const pct = (ts: number) => ((clamp(ts) - from) / span) * 100
+  const width = (a: number, b: number) => `${pct(b) - pct(a)}%`
+
+  return (
+    <figure className='timeline' aria-label={t('timeline.label', { from: fmtWhen(from), to: fmtWhen(to) })}>
+      <div className='track'>
+        <div className='track-quiet' aria-hidden='true'>
+          {quietWindows(from, to, quietFrom, quietTo).map(([a, b]) => (
+            <div key={a} className='tl-quiet' style={{ left: `${pct(a)}%`, width: width(a, b) }} />
+          ))}
+        </div>
+        {episodes.map((e) => {
+          const at = pct(e.start_ts)
+          // Keep the tooltip on screen near the edges of the track
+          const side = at < 12 ? 'tip-start' : at > 88 ? 'tip-end' : ''
+          return (
+            <div
+              key={e.id}
+              tabIndex={0}
+              className={['tl-episode', e.quiet && 'is-quiet', e.led_stopped && 'is-stopped', side].filter(Boolean).join(' ')}
+              style={{ left: `${at}%`, width: width(e.start_ts, e.end_ts) }}
+              aria-label={t('timeline.episode', { when: fmtWhen(e.start_ts), duration: fmtDuration(e.duration_s) })}
+            >
+              <span className='tl-tip' aria-hidden='true'>
+                <strong>{fmtDuration(e.duration_s)}</strong>
+                {t('timeline.range', { from: fmtWhen(e.start_ts), to: fmtTime(e.end_ts) })}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      <div className='ticks' aria-hidden='true'>
+        {hourTicks(from, to).map((ts) => <span key={ts} style={{ left: `${pct(ts)}%` }}>{fmtTime(ts)}</span>)}
+      </div>
+      <figcaption className='legend'>
+        <span><i className='sw sw-bark' />{t('timeline.legendBarking')}</span>
+        <span><i className='sw sw-bark-quiet' />{t('timeline.legendBarkingQuiet')}</span>
+        <span><i className='sw sw-quiet' />{t('timeline.legendQuiet')}</span>
+      </figcaption>
+    </figure>
+  )
+}
+
+type EpisodeTableProps = { episodes: Episode[], empty: string, timeOnly?: boolean }
+
+export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTableProps) {
+  const { t } = useTranslation()
+  if (episodes.length === 0) {
+    return <p className='notice'>{empty}</p>
+  }
+  const outcome = (e: Episode) => t(e.quiet ? 'table.ledQuiet' : e.led_stopped ? 'table.ledStopped' : 'table.ledOn')
+  return (
+    <table className='episodes'>
+      <thead>
+        <tr>
+          <th scope='col'>{t('table.started')}</th>
+          <th scope='col'>{t('table.duration')}</th>
+          <th scope='col'>{t('table.peak')}</th>
+          <th scope='col'>{t('table.led')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {[...episodes].sort((a, b) => b.start_ts - a.start_ts).map((e) => (
+          <tr key={e.id}>
+            <td>{timeOnly ? fmtTime(e.start_ts) : fmtWhen(e.start_ts)}</td>
+            <td>{fmtDuration(e.duration_s)}</td>
+            <td>{fmtPercent(e.peak_score)}</td>
+            <td className={e.quiet || e.led_stopped ? 'muted' : undefined}>{outcome(e)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}

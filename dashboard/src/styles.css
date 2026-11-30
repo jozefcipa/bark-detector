@@ -1,0 +1,981 @@
+/* Palette: cool fog base, amber is reserved for barking and the LED, indigo for quiet hours.
+   Each token is light-dark(light, dark); color-scheme picks the side. It follows the OS unless
+   Settings forces a theme via <html data-theme="light|dark"> (see src/theme.ts). */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#e3e7ed, #10151d);
+  --surface: light-dark(#ffffff, #171e29);
+  --ink: light-dark(#111824, #e8edf3);
+  --muted: light-dark(#475263, #93a0b2);
+  --line: light-dark(#c3cbd6, #2a3442);
+  --bark: light-dark(#e88a00, #f59e0b);
+  --bark-deep: #b45309;
+  --bark-soft: light-dark(#fbe6bd, rgba(245, 158, 11, 0.14));
+  --quiet: light-dark(#5b5fc7, #8b8ff0);
+  --quiet-soft: light-dark(rgba(91, 95, 199, 0.17), rgba(139, 143, 240, 0.14));
+  --led-off: light-dark(#aab3bf, #3a4453);
+  --focus: light-dark(#2f6fdb, #7aa7ff);
+
+  --dog-fur: #e3a857;
+  --dog-fur-dark: #c58638;
+  --dog-ear: #8c5527;
+  --dog-light: #f6e2c0;
+  --dog-light-dark: #e9c993;
+  --dog-ink: #1c2430;
+  --dog-mouth: #8e2f3a;
+
+  --font: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+  --step-3: 2.5rem;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+h1, h2 {
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  font-size: var(--step-3);
+  font-weight: 700;
+}
+
+h2 {
+  font-size: var(--step-1);
+  font-weight: 650;
+  margin-bottom: 1rem;
+}
+
+.app {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 4rem;
+}
+
+/* Top bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 1.25rem 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  font-size: var(--step-1);
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.brand-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  transition: filter 0.3s ease;
+}
+
+.brand-icon.on {
+  filter: drop-shadow(0 0 6px var(--bark));
+}
+
+.led-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--led-off);
+  flex: none;
+}
+
+.led-dot.on {
+  background: var(--bark);
+  box-shadow: 0 0 10px var(--bark);
+}
+
+.topbar nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.topbar nav a {
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.topbar nav a:hover {
+  color: var(--ink);
+}
+
+.topbar nav a.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Hero: the LED is the one loud element on the page */
+.hero {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem;
+  margin-top: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  transition: background-color 0.4s ease;
+}
+
+.hero.is-barking {
+  background: linear-gradient(var(--bark-soft), var(--bark-soft)), var(--surface);
+  border-color: color-mix(in srgb, var(--bark) 45%, var(--line));
+}
+
+.hero-text {
+  min-width: 0;
+}
+
+.hero-text p {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--muted);
+  max-width: 42ch;
+}
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.led-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.led-chip.on {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--bark) 60%, var(--line));
+}
+
+/* The dog: pose groups transition between moods, *-anim groups loop */
+.dog {
+  width: 15rem;
+  height: auto;
+  overflow: visible;
+}
+
+.dog g,
+.dog path,
+.dog text {
+  transform-box: view-box;
+}
+
+.dog-shadow {
+  fill: var(--ink);
+  opacity: 0.08;
+}
+
+.dog-body {
+  transform-origin: 112px 150px;
+  animation: breathe 3s ease-in-out infinite;
+}
+
+.dog-head-pose,
+.dog-head-anim {
+  transform-origin: 150px 118px;
+}
+
+.dog-head-pose,
+.dog-tail-pose {
+  transition: transform 0.7s cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+
+.dog-tail-pose,
+.dog-tail-anim {
+  transform-origin: 60px 124px;
+}
+
+.dog-tail-anim {
+  animation: wag 1.1s ease-in-out infinite alternate;
+}
+
+.dog-jaw {
+  transform-origin: 198px 91px;
+}
+
+.dog-mouth {
+  opacity: 0;
+}
+
+.dog-eye-open {
+  transform-origin: 190px 64px;
+  animation: blink 5s infinite;
+}
+
+.dog-eye-closed,
+.dog-woof path,
+.dog-zzz text {
+  opacity: 0;
+}
+
+.dog-zzz text {
+  fill: var(--quiet);
+  font-family: var(--font);
+  font-weight: 700;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Barking: head up and bobbing, jaw snapping, sound waves */
+.is-barking .dog-head-pose {
+  transform: rotate(-8deg);
+}
+
+.is-barking .dog-head-anim {
+  animation: bob 0.36s ease-in-out infinite alternate;
+}
+
+.is-barking .dog-jaw {
+  animation: snap 0.36s ease-in-out infinite alternate;
+}
+
+.is-barking .dog-mouth {
+  opacity: 1;
+}
+
+.is-barking .dog-tail-anim {
+  animation-duration: 0.25s;
+}
+
+.is-barking .dog-woof path {
+  animation: woof 0.72s ease-out infinite;
+}
+
+.is-barking .dog-woof path:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.is-barking .dog-woof path:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+/* Sleeping: head down on the paws, eyes shut, tail on the ground, slow breathing, Zzz */
+.is-sleeping .dog-head-pose {
+  transform: rotate(35deg);
+}
+
+.is-sleeping .dog-tail-pose {
+  transform: rotate(-70deg);
+}
+
+.is-sleeping .dog-tail-anim,
+.is-sleeping .dog-eye-open {
+  animation: none;
+}
+
+.is-sleeping .dog-eye-open {
+  opacity: 0;
+}
+
+.is-sleeping .dog-eye-closed {
+  opacity: 1;
+}
+
+.is-sleeping .dog-body {
+  animation-duration: 4.5s;
+}
+
+.is-sleeping .dog-zzz text {
+  animation: zzz 3.6s ease-in infinite;
+}
+
+.is-sleeping .dog-zzz text:nth-child(2) {
+  animation-delay: 1.2s;
+}
+
+.is-sleeping .dog-zzz text:nth-child(3) {
+  animation-delay: 2.4s;
+}
+
+@keyframes breathe {
+  50% { transform: scaleY(1.035); }
+}
+
+@keyframes wag {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(16deg); }
+}
+
+@keyframes blink {
+  0%, 95%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+
+@keyframes bob {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-6deg); }
+}
+
+@keyframes snap {
+  from { transform: rotate(3deg); }
+  to { transform: rotate(26deg); }
+}
+
+@keyframes woof {
+  0% { opacity: 0; transform: translateX(-4px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(8px); }
+}
+
+@keyframes zzz {
+  0% { opacity: 0; transform: translate(0, 6px) scale(0.6); }
+  25% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(12px, -18px) scale(1.15); }
+}
+
+/* No motion: keep the poses, show waves and Zzz as static marks */
+@media (prefers-reduced-motion: reduce) {
+  .dog *,
+  .dog *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .is-barking .dog-woof path,
+  .is-sleeping .dog-zzz text {
+    opacity: 1;
+  }
+
+  .is-barking .dog-jaw {
+    transform: rotate(22deg);
+  }
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--step--1);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.meter {
+  flex: 0 1 10rem;
+  min-width: 5rem;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bark);
+  transition: width 0.6s ease;
+}
+
+.score-value {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Controls */
+.controls {
+  display: grid;
+  gap: 0.6rem;
+  width: 15rem;
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 85%, var(--bg));
+}
+
+.btn:disabled,
+.btn.primary:disabled {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.45rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background-color 0.2s ease;
+}
+
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(1.5rem - 6px);
+  height: calc(1.5rem - 6px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.switch[aria-checked='true'] .switch-track {
+  background: var(--quiet);
+}
+
+.switch[aria-checked='true'] .switch-knob {
+  transform: translateX(1.25rem);
+}
+
+.quiet-note {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+/* Sections */
+.block {
+  margin-top: 3rem;
+}
+
+.block h1 + .lede,
+.lede {
+  color: var(--muted);
+  margin: 0.5rem 0 2rem;
+  max-width: 60ch;
+}
+
+.notice {
+  margin: 2rem 0;
+  color: var(--muted);
+}
+
+.notice small {
+  display: block;
+  margin-top: 0.25rem;
+  opacity: 0.8;
+}
+
+.notice.error,
+.error-text {
+  color: #c2410c;
+}
+
+/* Timeline */
+.timeline {
+  margin: 0 0 2rem;
+}
+
+.track {
+  position: relative;
+  height: 4.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+/* Quiet shading is clipped to the rounded track; bars and tooltips are not */
+.track-quiet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.tl-quiet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--quiet-soft);
+}
+
+.tl-episode {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  min-width: 4px;
+  background: var(--bark);
+  border-radius: 3px;
+  cursor: default;
+}
+
+.tl-episode:hover,
+.tl-episode:focus-visible {
+  background: var(--bark-deep);
+  z-index: 1;
+}
+
+.tl-episode.is-quiet {
+  background: color-mix(in srgb, var(--bark) 40%, var(--quiet));
+  opacity: 0.6;
+}
+
+.tl-episode.is-stopped {
+  background: repeating-linear-gradient(135deg, var(--bark) 0 4px, color-mix(in srgb, var(--bark) 45%, transparent) 4px 8px);
+}
+
+.tl-tip {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--step--1);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.tl-tip strong {
+  font-size: var(--step-0);
+}
+
+.tip-start .tl-tip {
+  left: 0;
+  transform: none;
+}
+
+.tip-end .tl-tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.tl-episode:hover .tl-tip,
+.tl-episode:focus-visible .tl-tip {
+  opacity: 1;
+}
+
+.ticks {
+  position: relative;
+  height: 1.5rem;
+  margin: 0 0.75rem;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.ticks span {
+  position: absolute;
+  top: 0.35rem;
+  transform: translateX(-50%);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.75rem;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sw {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+}
+
+.sw-bark { background: var(--bark); }
+.sw-bark-quiet { background: color-mix(in srgb, var(--bark) 40%, var(--quiet)); opacity: 0.6; }
+.sw-quiet { background: var(--quiet-soft); box-shadow: inset 0 0 0 1px var(--quiet); }
+
+/* Episode table */
+.episodes {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.episodes th {
+  text-align: left;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 1rem 0.5rem 0;
+}
+
+.episodes td {
+  padding: 0.65rem 1rem 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.episodes .muted {
+  color: var(--muted);
+}
+
+/* History: selected day on top, month heatmap + that day's episodes below */
+.history-grid {
+  display: grid;
+  grid-template-columns: minmax(18rem, 24rem) 1fr;
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.calendar {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cal-head h2 {
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.cal-summary {
+  margin: 0.25rem 0 1rem;
+  text-align: center;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-weekday {
+  padding-bottom: 0.25rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* --i is 0..1: share of the busiest day's episode count */
+.cal-day {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  font-size: var(--step--1);
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bark) calc(var(--i, 0) * 100%), var(--bg));
+}
+
+.cal-day.is-strong {
+  color: var(--dog-ink);
+}
+
+.cal-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+
+.cal-day[aria-current='date'] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+}
+
+a.cal-day:hover {
+  filter: brightness(0.95);
+}
+
+.cal-day.is-future {
+  background: none;
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 0.9rem;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.cal-legend i {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bark) calc(var(--i) * 100%), var(--bg));
+}
+
+.cal-legend i:first-of-type {
+  margin-left: 0.3rem;
+}
+
+.cal-legend i:last-of-type {
+  margin-right: 0.3rem;
+}
+
+.day-nav {
+  display: flex;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+  font-size: var(--step--1);
+}
+
+.day-nav a {
+  color: var(--muted);
+}
+
+.day-nav a:hover {
+  color: var(--ink);
+}
+
+/* Settings */
+.settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+  margin-top: 2rem;
+}
+
+.settings-col {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.card {
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.card h2 {
+  margin-bottom: 0.25rem;
+}
+
+.hint {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented span {
+  display: block;
+  padding: 0.45rem 1rem;
+  border-radius: 9px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.segmented input:checked + span {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.fields {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.fields label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fields input {
+  font: inherit;
+  font-size: var(--step-1);
+  color: var(--ink);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  color: var(--muted);
+}
+
+/* Small screens */
+@media (max-width: 760px) {
+  h1 {
+    font-size: var(--step-2);
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .hero .dog {
+    grid-column: 1 / -1;
+    width: 12rem;
+  }
+
+  .controls {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .history-grid,
+  .settings {
+    grid-template-columns: 1fr;
+  }
+
+  .ticks span:nth-child(even) {
+    visibility: hidden;
+  }
+
+  .episodes th:nth-child(3),
+  .episodes td:nth-child(3) {
+    display: none;
+  }
+}

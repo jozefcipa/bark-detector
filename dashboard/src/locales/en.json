@@ -1,0 +1,101 @@
+{
+  "app": {
+    "name": "Bark Detector",
+    "notFound": "This page doesn't exist.",
+    "goLive": "Go to Live",
+    "unreachable": "Can't reach the detector. Check that bark-detector.service is running on the Pi."
+  },
+  "nav": {
+    "label": "Main",
+    "live": "Live",
+    "history": "History",
+    "settings": "Settings"
+  },
+  "led": {
+    "on": "LED on",
+    "off": "LED off"
+  },
+  "dog": {
+    "barking": "A dog barking",
+    "idle": "A dog resting, awake",
+    "sleeping": "A dog sleeping"
+  },
+  "live": {
+    "connecting": "Connecting to the detector…",
+    "testingTitle": "Testing the LED",
+    "testingDetail": "It turns off again in a few seconds.",
+    "barkingTitle": "Barking now",
+    "startedAt": "Started at {{time}}.",
+    "ledOn": "The LED is on.",
+    "ledQuiet": "The LED stays off in quiet mode.",
+    "ledStopped": "The LED is stopped until the barking ends.",
+    "quietTitle": "All quiet",
+    "lastBark": "Last barking ended at {{time}} and lasted {{duration}}.",
+    "noneRecent": "No barking in the last 24 hours.",
+    "quietOnUntil": "Quiet mode is on until {{time}}. Barking is still recorded.",
+    "quietOnForever": "Quiet mode is on until you turn it off. Barking is still recorded.",
+    "quietStarts": "Quiet mode starts at {{time}}.",
+    "noQuietHours": "No quiet hours set.",
+    "score": "Bark probability",
+    "stop": "Stop LED",
+    "test": "Test LED",
+    "quiet": "Quiet mode",
+    "failed": "That didn't work: {{message}}",
+    "last24": "Last 24 hours"
+  },
+  "timeline": {
+    "label": "Barking between {{from}} and {{to}}",
+    "episode": "Barking at {{when}}, lasted {{duration}}",
+    "legendBarking": "Barking",
+    "legendBarkingQuiet": "Barking in quiet mode",
+    "legendQuiet": "Quiet hours",
+    "range": "{{from}} to {{to}}"
+  },
+  "table": {
+    "started": "Started",
+    "duration": "Barked for",
+    "peak": "Peak probability",
+    "led": "LED",
+    "ledOn": "On",
+    "ledStopped": "Stopped",
+    "ledQuiet": "Off, quiet mode"
+  },
+  "history": {
+    "summary_one": "{{count}} barking episode, {{duration}} of barking in total.",
+    "summary_other": "{{count}} barking episodes, {{duration}} of barking in total.",
+    "dayLabel_one": "{{day}}: {{count}} episode, {{duration}} of barking",
+    "dayLabel_other": "{{day}}: {{count}} episodes, {{duration}} of barking",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "fewer": "Fewer",
+    "more": "More"
+  },
+  "day": {
+    "invalid": "That isn't a valid date.",
+    "back": "Back to history",
+    "nav": "Day",
+    "previous": "Previous day",
+    "next": "Next day",
+    "none": "No barking this day.",
+    "summary_one": "{{count}} barking episode, {{duration}} in total.",
+    "summary_other": "{{count}} barking episodes, {{duration}} in total."
+  },
+  "settings": {
+    "title": "Settings",
+    "loading": "Loading settings…",
+    "quietHours": "Quiet hours",
+    "quietHint": "Every day between these times the LED stays off. Barking is still detected and recorded. Set both to the same time to turn the schedule off.",
+    "from": "From",
+    "to": "To",
+    "save": "Save quiet hours",
+    "saved": "Quiet hours saved.",
+    "notSaved": "Not saved: {{message}}",
+    "language": "Language",
+    "languageHint": "Applies to this device only.",
+    "theme": "Appearance",
+    "themeHint": "Applies to this device only.",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark"
+  }
+}

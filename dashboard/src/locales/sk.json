@@ -1,0 +1,107 @@
+{
+  "app": {
+    "name": "Detektor štekania",
+    "notFound": "Táto stránka neexistuje.",
+    "goLive": "Prejsť na Naživo",
+    "unreachable": "Detektor je nedostupný. Skontrolujte, či na Raspberry Pi beží bark-detector.service."
+  },
+  "nav": {
+    "label": "Hlavná navigácia",
+    "live": "Naživo",
+    "history": "História",
+    "settings": "Nastavenia"
+  },
+  "led": {
+    "on": "LED svieti",
+    "off": "LED nesvieti"
+  },
+  "dog": {
+    "barking": "Pes šteká",
+    "idle": "Pes odpočíva",
+    "sleeping": "Pes spí"
+  },
+  "live": {
+    "connecting": "Pripájam sa k detektoru…",
+    "testingTitle": "Test LED",
+    "testingDetail": "O pár sekúnd sa znova vypne.",
+    "barkingTitle": "Pes šteká",
+    "startedAt": "Začal o {{time}}.",
+    "ledOn": "LED svieti.",
+    "ledQuiet": "V tichom režime LED nesvieti.",
+    "ledStopped": "LED je vypnutá do konca štekania.",
+    "quietTitle": "Ticho",
+    "lastBark": "Posledné štekanie skončilo o {{time}} a trvalo {{duration}}.",
+    "noneRecent": "Za posledných 24 hodín žiadne štekanie.",
+    "quietOnUntil": "Tichý režim je zapnutý do {{time}}. Štekanie sa stále zaznamenáva.",
+    "quietOnForever": "Tichý režim je zapnutý, kým ho nevypnete. Štekanie sa stále zaznamenáva.",
+    "quietStarts": "Tichý režim začína o {{time}}.",
+    "noQuietHours": "Tiché hodiny nie sú nastavené.",
+    "score": "Pravdepodobnosť štekania",
+    "stop": "Vypnúť LED",
+    "test": "Otestovať LED",
+    "quiet": "Tichý režim",
+    "failed": "Nepodarilo sa: {{message}}",
+    "last24": "Posledných 24 hodín"
+  },
+  "timeline": {
+    "label": "Štekanie od {{from}} do {{to}}",
+    "episode": "Štekanie o {{when}}, trvalo {{duration}}",
+    "legendBarking": "Štekanie",
+    "legendBarkingQuiet": "Štekanie v tichom režime",
+    "legendQuiet": "Tiché hodiny",
+    "range": "{{from}} až {{to}}"
+  },
+  "table": {
+    "started": "Začiatok",
+    "duration": "Trvanie",
+    "peak": "Najvyššia pravdepodobnosť",
+    "led": "LED",
+    "ledOn": "Svietila",
+    "ledStopped": "Vypnutá",
+    "ledQuiet": "Nesvietila, tichý režim"
+  },
+  "history": {
+    "summary_one": "{{count}} epizóda štekania, spolu {{duration}}.",
+    "summary_few": "{{count}} epizódy štekania, spolu {{duration}}.",
+    "summary_many": "{{count}} epizódy štekania, spolu {{duration}}.",
+    "summary_other": "{{count}} epizód štekania, spolu {{duration}}.",
+    "dayLabel_one": "{{day}}: {{count}} epizóda, {{duration}} štekania",
+    "dayLabel_few": "{{day}}: {{count}} epizódy, {{duration}} štekania",
+    "dayLabel_many": "{{day}}: {{count}} epizódy, {{duration}} štekania",
+    "dayLabel_other": "{{day}}: {{count}} epizód, {{duration}} štekania",
+    "prevMonth": "Predchádzajúci mesiac",
+    "nextMonth": "Nasledujúci mesiac",
+    "fewer": "Menej",
+    "more": "Viac"
+  },
+  "day": {
+    "invalid": "Toto nie je platný dátum.",
+    "back": "Späť na históriu",
+    "nav": "Deň",
+    "previous": "Predchádzajúci deň",
+    "next": "Nasledujúci deň",
+    "none": "V tento deň žiadne štekanie.",
+    "summary_one": "{{count}} epizóda štekania, spolu {{duration}}.",
+    "summary_few": "{{count}} epizódy štekania, spolu {{duration}}.",
+    "summary_many": "{{count}} epizódy štekania, spolu {{duration}}.",
+    "summary_other": "{{count}} epizód štekania, spolu {{duration}}."
+  },
+  "settings": {
+    "title": "Nastavenia",
+    "loading": "Načítavam nastavenia…",
+    "quietHours": "Tiché hodiny",
+    "quietHint": "Každý deň v tomto čase LED nesvieti. Štekanie sa stále rozpoznáva a zaznamenáva. Ak nastavíte oba časy rovnako, rozvrh sa vypne.",
+    "from": "Od",
+    "to": "Do",
+    "save": "Uložiť tiché hodiny",
+    "saved": "Tiché hodiny uložené.",
+    "notSaved": "Neuložené: {{message}}",
+    "language": "Jazyk",
+    "languageHint": "Platí len pre toto zariadenie.",
+    "theme": "Vzhľad",
+    "themeHint": "Platí len pre toto zariadenie.",
+    "themeSystem": "Podľa systému",
+    "themeLight": "Svetlý",
+    "themeDark": "Tmavý"
+  }
+}

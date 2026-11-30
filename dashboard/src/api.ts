@@ -1,0 +1,90 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { nowTs } from './time'
+
+// API contract with the Python detector (see README, section 7). Timestamps are unix seconds.
+
+export type State = {
+  barking: boolean
+  episode_start: number | null      // start of the ongoing episode
+  score: number                     // latest bark score, 0..1
+  led_on: boolean
+  led_stopped: boolean              // Stop LED pressed during the ongoing episode
+  test_active: boolean
+  quiet: boolean
+  quiet_reason: 'schedule' | 'manual' | null
+  quiet_until: number | null        // when `quiet` flips next, null if never
+  quiet_from: string                // 'HH:MM'
+  quiet_to: string
+}
+
+export type Episode = {
+  id: number
+  start_ts: number
+  end_ts: number
+  duration_s: number
+  hits: number
+  peak_score: number
+  quiet: boolean
+  led_stopped: boolean
+}
+
+export type EpisodesResponse = { from: number, to: number, episodes: Episode[] }
+export type DayStat = { date: string, episodes: number, barking_s: number }
+export type Settings = { quiet_from: string, quiet_to: string }
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, init)
+  if (!res.ok) {
+    throw new Error(`${init?.method ?? 'GET'} /api${path} answered ${res.status}`)
+  }
+  return res.json() as Promise<T>
+}
+
+const send = <T>(method: 'POST' | 'PUT', path: string, body?: unknown) =>
+  request<T>(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+export const useLiveState = () => useQuery({
+  queryKey: ['state'],
+  queryFn: () => request<State>('/state'),
+  refetchInterval: 2000,
+})
+
+// Rolling window ending now, refreshed every 10 s
+export const useRecentEpisodes = (hours: number) => useQuery({
+  queryKey: ['episodes', 'recent', hours],
+  queryFn: () => {
+    const to = nowTs()
+    return request<EpisodesResponse>(`/episodes?from=${to - hours * 3600}&to=${to}`)
+  },
+  refetchInterval: 10_000,
+})
+
+export const useEpisodes = (from: number, to: number) => useQuery({
+  queryKey: ['episodes', from, to],
+  queryFn: () => request<EpisodesResponse>(`/episodes?from=${from}&to=${to}`),
+})
+
+// Per-day totals between two 'YYYY-MM-DD' dates, inclusive
+export const useStats = (from: string, to: string) => useQuery({
+  queryKey: ['stats', from, to],
+  queryFn: () => request<{ days: DayStat[] }>(`/stats?from=${from}&to=${to}`),
+})
+
+// Every control answers with the new State, so the UI updates without waiting for the next poll
+export function useControls() {
+  const client = useQueryClient()
+  const onSuccess = (state: State) => {
+    client.setQueryData(['state'], state)
+    client.invalidateQueries({ queryKey: ['episodes'] })
+  }
+  return {
+    stop: useMutation({ mutationFn: () => send<State>('POST', '/led/stop'), onSuccess }),
+    test: useMutation({ mutationFn: () => send<State>('POST', '/led/test'), onSuccess }),
+    quiet: useMutation({ mutationFn: (on: boolean) => send<State>('POST', '/quiet', { on }), onSuccess }),
+    settings: useMutation({ mutationFn: (s: Settings) => send<State>('PUT', '/settings', s), onSuccess }),
+  }
+}
