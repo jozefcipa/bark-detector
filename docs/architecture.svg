@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .d { font-size: 14px; fill: #334155; }
+      .l { font-size: 13px; fill: #475569; font-style: italic; }
+      .edge { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .hw { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+      .audio { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; }
+      .ml { fill: #ede9fe; stroke: #7c3aed; stroke-width: 2; }
+      .out { fill: #dcfce7; stroke: #16a34a; stroke-width: 2; }
+      .ops { fill: #f1f5f9; stroke: #64748b; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#ffffff"/>
+
+  <text x="60" y="52" font-size="28" font-weight="700" fill="#0f172a">Bark Detector · end-to-end flow</text>
+  <text x="60" y="80" font-size="15" fill="#475569">From a barking dog to a GPIO pin, a database row and a dashboard timeline</text>
+
+  <!-- Hardware chain -->
+  <rect class="hw" x="60" y="110" width="220" height="90" rx="12"/>
+  <text class="t" x="170" y="148" text-anchor="middle">Dog</text>
+  <text class="d" x="170" y="172" text-anchor="middle">barks (sound waves)</text>
+
+  <rect class="hw" x="360" y="110" width="220" height="90" rx="12"/>
+  <text class="t" x="470" y="148" text-anchor="middle">Microphone</text>
+  <text class="d" x="470" y="172" text-anchor="middle">3.5 mm jack, analog</text>
+
+  <rect class="hw" x="660" y="110" width="240" height="90" rx="12"/>
+  <text class="t" x="780" y="148" text-anchor="middle">Vention USB sound card</text>
+  <text class="d" x="780" y="172" text-anchor="middle">USB Audio Class · no driver needed</text>
+
+  <path class="edge" d="M280 155 H358"/>
+  <path class="edge" d="M580 155 H658"/>
+
+  <!-- Ansible -->
+  <rect class="ops" x="1120" y="110" width="400" height="90" rx="12"/>
+  <text class="t" x="1320" y="140" text-anchor="middle">Ansible (from your laptop, over SSH)</text>
+  <text class="d" x="1320" y="163" text-anchor="middle">apt packages, Tailscale, ALSA config,</text>
+  <text class="d" x="1320" y="183" text-anchor="middle">Python venv, YAMNet model, systemd unit</text>
+  <path d="M1320 200 V248" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gray)"/>
+  <text class="l" x="1330" y="232">provisions</text>
+
+  <!-- Raspberry Pi box -->
+  <rect x="40" y="250" width="1520" height="580" rx="18" fill="#fff5f7" stroke="#c51a4a" stroke-width="3"/>
+  <text x="230" y="290" font-size="17" font-weight="700" fill="#c51a4a">Raspberry Pi Zero 2 W · Raspberry Pi OS Lite 64-bit · bark-detector.service</text>
+
+  <path class="edge" d="M780 200 V228 H190 V318"/>
+  <text class="l" x="420" y="222">USB audio, 16-bit PCM</text>
+
+  <!-- Row 1 -->
+  <rect class="audio" x="70" y="320" width="240" height="100" rx="12"/>
+  <text class="t" x="190" y="352" text-anchor="middle">1 · ALSA input</text>
+  <text class="d" x="190" y="376" text-anchor="middle">plug device resamples</text>
+  <text class="d" x="190" y="396" text-anchor="middle">to 16 kHz mono</text>
+
+  <rect class="audio" x="370" y="320" width="240" height="100" rx="12"/>
+  <text class="t" x="490" y="352" text-anchor="middle">2 · Capture</text>
+  <text class="d" x="490" y="376" text-anchor="middle">sounddevice stream</text>
+  <text class="d" x="490" y="396" text-anchor="middle">0.5 s blocks, float32</text>
+
+  <rect class="audio" x="670" y="320" width="240" height="100" rx="12"/>
+  <text class="t" x="790" y="352" text-anchor="middle">3 · Sliding window</text>
+  <text class="d" x="790" y="376" text-anchor="middle">last 0.975 s of audio</text>
+  <text class="d" x="790" y="396" text-anchor="middle">new window every 0.5 s</text>
+
+  <rect class="audio" x="970" y="320" width="240" height="100" rx="12"/>
+  <text class="t" x="1090" y="352" text-anchor="middle">4 · Loudness gate</text>
+  <text class="d" x="1090" y="376" text-anchor="middle">too quiet (RMS) →</text>
+  <text class="d" x="1090" y="396" text-anchor="middle">skip model, save CPU</text>
+
+  <rect class="ml" x="1270" y="320" width="240" height="100" rx="12"/>
+  <text class="t" x="1390" y="352" text-anchor="middle">5 · YAMNet (LiteRT)</text>
+  <text class="d" x="1390" y="376" text-anchor="middle">pretrained on AudioSet</text>
+  <text class="d" x="1390" y="396" text-anchor="middle">→ 521 class scores</text>
+
+  <path class="edge" d="M310 370 H368"/>
+  <path class="edge" d="M610 370 H668"/>
+  <path class="edge" d="M910 370 H968"/>
+  <path class="edge" d="M1210 370 H1268"/>
+
+  <!-- Row 2 -->
+  <rect class="ml" x="1270" y="480" width="240" height="100" rx="12"/>
+  <text class="t" x="1390" y="512" text-anchor="middle">6 · Bark score</text>
+  <text class="d" x="1390" y="536" text-anchor="middle">max(Bark, Bow-wow, Yip)</text>
+  <text class="d" x="1390" y="556" text-anchor="middle">≥ threshold → "hit"</text>
+  <path class="edge" d="M1390 420 V478"/>
+
+  <rect class="out" x="820" y="480" width="360" height="100" rx="12"/>
+  <text class="t" x="1000" y="512" text-anchor="middle">7 · Episode tracker</text>
+  <text class="d" x="1000" y="536" text-anchor="middle">groups hits into barking episodes</text>
+  <text class="d" x="1000" y="556" text-anchor="middle">start, end, duration, peak score</text>
+  <path class="edge" d="M1270 530 H1182"/>
+  <text class="l" x="1192" y="520">hit / no hit</text>
+
+  <rect class="out" x="420" y="480" width="300" height="100" rx="12"/>
+  <text class="t" x="570" y="512" text-anchor="middle">8 · SQLite (WAL)</text>
+  <text class="d" x="570" y="536" text-anchor="middle">episodes + per-window hits</text>
+  <text class="d" x="570" y="556" text-anchor="middle">/var/lib/bark-detector/barks.db</text>
+  <path class="edge" d="M820 530 H722"/>
+  <text class="l" x="728" y="520">episode</text>
+
+  <rect class="out" x="70" y="480" width="280" height="100" rx="12"/>
+  <text class="t" x="210" y="512" text-anchor="middle">9 · Dashboard</text>
+  <text class="d" x="210" y="536" text-anchor="middle">same process, own thread</text>
+  <text class="d" x="210" y="556" text-anchor="middle">HTTP :8080 · page + JSON API</text>
+  <path class="edge" d="M420 530 H352"/>
+  <text class="l" x="358" y="520">read</text>
+
+  <!-- LED controller -->
+  <rect class="out" x="820" y="670" width="360" height="120" rx="12"/>
+  <text class="t" x="1000" y="702" text-anchor="middle">10 · LED controller (gpiozero)</text>
+  <text class="d" x="1000" y="726" text-anchor="middle">on = barking AND not quiet AND not stopped</text>
+  <text class="d" x="1000" y="746" text-anchor="middle">OR test (3 s) · max on-time 10 min</text>
+  <text class="d" x="1000" y="766" text-anchor="middle">quiet: nightly schedule + manual toggle</text>
+  <path class="edge" d="M1000 580 V668"/>
+  <text class="l" x="1010" y="630">episode active</text>
+  <path class="edge" d="M290 580 V730 H818"/>
+  <text class="l" x="420" y="720">stop LED · quiet mode · test LED</text>
+
+  <!-- Episode logic panel -->
+  <rect x="1220" y="630" width="310" height="170" rx="12" fill="#ffffff" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="1240" y="656" font-size="15" font-weight="700" fill="#166534">Episode logic (inside 7)</text>
+  <rect x="1240" y="700" width="100" height="50" rx="25" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>
+  <text x="1290" y="731" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">IDLE</text>
+  <rect x="1410" y="700" width="100" height="50" rx="25" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="1460" y="731" text-anchor="middle" font-size="15" font-weight="700" fill="#991b1b">BARKING</text>
+  <path class="edge" d="M1340 712 C1360 686, 1390 686, 1408 712"/>
+  <path class="edge" d="M1410 740 C1390 766, 1360 766, 1342 740"/>
+  <text class="d" x="1375" y="684" text-anchor="middle">hit → start episode</text>
+  <text class="d" x="1375" y="788" text-anchor="middle">3 s calm → close + save</text>
+
+  <!-- Outside the Pi -->
+  <rect class="hw" x="880" y="880" width="240" height="90" rx="12"/>
+  <text class="t" x="1000" y="916" text-anchor="middle">LED (later: relay)</text>
+  <text class="d" x="1000" y="940" text-anchor="middle">GPIO17 → 330 Ω → LED → GND</text>
+  <path class="edge" d="M1000 780 V878"/>
+
+  <rect class="hw" x="70" y="880" width="280" height="90" rx="12"/>
+  <text class="t" x="210" y="916" text-anchor="middle">You (PWA, LAN or Tailscale)</text>
+  <text class="d" x="210" y="940" text-anchor="middle">timeline, stats, LED controls, EN/SK</text>
+  <path class="edge" d="M210 582 V878" marker-start="url(#arrow)"/>
+  <text class="l" x="100" y="850">view + buttons</text>
+
+  <!-- Legend -->
+  <g font-size="14" fill="#334155">
+    <rect class="hw" x="1240" y="872" width="22" height="16" rx="3"/><text x="1272" y="885">physical world</text>
+    <rect class="audio" x="1240" y="898" width="22" height="16" rx="3"/><text x="1272" y="911">audio pipeline</text>
+    <rect class="ml" x="1400" y="872" width="22" height="16" rx="3"/><text x="1432" y="885">ML inference</text>
+    <rect class="out" x="1400" y="898" width="22" height="16" rx="3"/><text x="1432" y="911">state + outputs</text>
+    <rect class="ops" x="1240" y="924" width="22" height="16" rx="3"/><text x="1272" y="937">provisioning</text>
+  </g>
+</svg>
