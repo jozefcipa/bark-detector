@@ -1,306 +1,180 @@
 # Bark Detector
 
-> **Status: plan + dashboard.** The dashboard (`dashboard/`) is built and runs against a mock API. The detector, Ansible and Tailscale setup are still plans. This document describes the design, the requirements and the decisions behind them.
+A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises dog barks with Google's pretrained YAMNet sound classifier. Each bout of barking becomes an **episode** with a start, an end and a duration. A dashboard shows when the dog barked and for how long.
 
-A Raspberry Pi Zero 2 W listens to a microphone around the clock. When it hears a dog barking it turns on a GPIO pin (an LED for now, a relay later) for as long as the barking lasts, records each barking episode in a database, and serves a dashboard that shows when the dog barked and for how long. The dashboard also lets you stop the LED, enable quiet mode (also automatic every night) and test the LED.
+> **Status.** Working today: Pi provisioning (Ansible), the detection pipeline (mic or WAV → YAMNet → episodes, logged to the console, tested against real recordings) and the dashboard (against a mock API). Still to build: the GPIO LED/relay, SQLite storage, the Python API behind the dashboard and the systemd service. See [NEXT_STEPS.md](NEXT_STEPS.md).
 
 ![End-to-end flow](docs/architecture.png)
 
-(Source: [`docs/architecture.svg`](docs/architecture.svg))
+(Source: [`docs/architecture.svg`](docs/architecture.svg). It shows the full design, including the parts in NEXT_STEPS.)
 
 ---
 
-## 1. Reference projects reviewed
+## Quick start
 
-| | [pdlje82/bark_detector](https://github.com/pdlje82/bark_detector) | [mdoulaty/woofalytics](https://github.com/mdoulaty/woofalytics) | [lbstephane/barkdog](https://gitlab.com/lbstephane/barkdog) |
-|---|---|---|---|
-| Model | YAMNet (TFLite), pretrained | Custom 2-layer MLP (PyTorch TorchScript), trained in a notebook | YAMNet (TFLite / LiteRT), pretrained |
-| Input | 0.96 s @ 16 kHz, mono | 80-dim log-mel fbank, ~80 ms batches @ 44.1 kHz stereo, resampled | 0.975 s @ 16 kHz mono, **0.5 s hop** (overlapping) |
-| Bark decision | max of 4 hard-coded class indices ≥ 0.82 | sigmoid ≥ 0.88, 3 of last 5 frames | max of bark classes (looked up **by name**) ≥ threshold, minus "ignore" classes |
-| Grouping | 1.5 s cooldown (skips inference) | 1 event/s, max 4 events/min | **Episodes**: start, calm timeout, min hits, max length |
-| CPU saving | RMS loudness gate before the model | none | none |
-| Output | InfluxDB Cloud + CSV + WAV snippets | IFTTT webhook + 30 s WAV clips | WAV per episode + CSV log + stdlib web page |
-| GPIO | no | no | no |
-| Target HW | Pi Zero 2 W | Pi 4 | Pi Zero 2 W / 3 / 4 / 5 |
-| Heavy deps | conda, scipy | torch + torchaudio (too heavy for 512 MB) | scipy (optional) |
-| Activity | last commit May 2026, 0 stars | dormant since Oct 2023 | v1.1.0 Oct 2026, very new |
-
-### Notes per project
-
-- **woofalytics** is out. PyTorch + torchaudio alone eat a large chunk of the Zero 2 W's 512 MB, versions are pinned to a 2023 OS, a new thread is spawned every 80 ms, and the custom model was trained on one person's small dataset. The two-stage debouncing idea is good; the rest does not fit.
-- **pdlje82/bark_detector** has the right shape (YAMNet TFLite on a Zero 2 W) and one idea worth stealing: a cheap **RMS loudness gate** so the model only runs when something is audible. But its hard-coded class indices look wrong against the published YAMNet class map (to be confirmed against `yamnet_class_map.csv`), it also counts the broad "Animal" class, and its cooldown throws away audio after a detection.
-- **barkdog** has the best detection flow: overlapping windows (no bark falls between two windows), classes looked up by **name** (no index bugs), exclusion classes, and an **episode** model with a start, an end and a duration. That episode model is exactly what the dashboard and the "LED on for the whole barking" behaviour need.
-
-### Decision
-
-**Use pretrained YAMNet via LiteRT, with barkdog's windowing and episode logic, plus pdlje82's loudness gate.** Write our own small, clean implementation rather than forking any of them: the combined detection core is about 200 lines of Python, and none of the three has GPIO, a proper database, LED controls or the dashboard we want.
-
-Why YAMNet rather than training our own model:
-- It is trained by Google on AudioSet (2M+ YouTube clips, 521 sound classes) and already has `Bark`, `Bow-wow` and `Yip` classes.
-- The TFLite file is ~4 MB, runs in roughly 80-120 ms per window on a Zero 2 W (pdlje82's measurement; we will verify), and needs no TensorFlow, only the small LiteRT runtime.
-- Zero training data to collect. If false positives become a problem later, the upgrade path is to train a tiny classifier head on YAMNet's 1024-dim embeddings using clips this device records (see [Later](#11-later-not-in-the-first-version)).
-
-**Language: Python.** All three projects use it, LiteRT/numpy/sounddevice/gpiozero are first-class there, and there is no Node.js LiteRT runtime that works well on ARM.
-
----
-
-## 2. How detection works
-
-The numbers in brackets match the boxes in the diagram.
-
-1. **ALSA input [1].** The USB sound card shows up as an ALSA device. USB cards typically only do 44.1/48 kHz, so an ALSA `plug` device converts to **16 kHz mono**, which is what YAMNet expects.
-2. **Capture [2].** `sounddevice` reads the stream in **0.5 s blocks** (8000 samples) as float32 in [-1, 1].
-3. **Sliding window [3].** We keep the last **0.975 s** (15 600 samples, YAMNet's native window) in a ring buffer. Every 0.5 s a new window is formed, so windows **overlap by ~50%**. A short bark that lands on a window edge is still fully inside the next one.
-4. **Loudness gate [4].** Compute the window's RMS. If it is below `rms_floor`, skip the model and count it as "no hit". Most of a night is silence, so this saves most of the CPU and heat.
-5. **YAMNet [5].** Feed the raw waveform to the model. Internally it computes a log-mel spectrogram and runs a MobileNet CNN, outputting a score in [0, 1] for each of 521 classes.
-6. **Bark score [6].** `bark_score = max(score[c] for c in bark_classes)`, where `bark_classes` is `Bark`, `Bow-wow`, `Yip`, resolved **by name** from `yamnet_class_map.csv` at startup. A window is a **hit** when `bark_score >= threshold` (default `0.5`, to be calibrated). The parent class `Dog` is left out on purpose because it also fires on whining and howling; add it back only if real barks score too low without it.
-7. **Episode tracker [7].** A two-state machine turns noisy per-window hits into clean episodes:
-   - `IDLE` + hit → `BARKING`: record `start`.
-   - `BARKING` + hit → extend: update `last_hit`, count hits, track peak score.
-   - `BARKING` + no hit for `calm_s` (default 3 s) → close: `end = last_hit + 0.975 s`. If the episode had fewer than `min_hits` (default 2) it is dropped as a probable false positive, otherwise it is saved.
-   - Safety: an episode is force-closed after `max_episode_s` (default 10 min) so the relay can never stay on forever.
-8. **SQLite [8].** Each closed episode becomes one row; each hit window is also stored so the dashboard can show intensity inside an episode.
-9. **Dashboard [9].** Runs as a thread in the same process (see [section 7](#7-dashboard)).
-10. **LED controller [10].** Decides whether the pin is on (see [section 3](#3-led-controller-stop-quiet-test)) and drives it with `gpiozero.OutputDevice(17)`.
-
-Latency from bark to LED: up to one 0.5 s hop + ~0.1 s inference, so typically **under 1 s**.
-
----
-
-## 3. LED controller: stop, quiet, test
-
-One rule decides the pin, evaluated on every audio hop (0.5 s) and immediately on every button press:
-
-```
-led_on = test_active
-      or (episode_active and not quiet and not stopped_this_episode)
-```
-
-| Control | Behaviour |
-|---|---|
-| **Episode** | LED turns on at the first hit and **stays on for the whole episode**, until 3 s of calm (or the 10 min safety limit). |
-| **Stop LED** (button) | Turns the LED off right away and keeps it off **for the rest of the current episode**. Detection and recording carry on. The next episode turns it on again as usual. Only enabled while the LED is on. |
-| **Quiet mode** (toggle + schedule) | While quiet, the LED never turns on (and turns off immediately if it was on). Detection and recording carry on; episodes are marked `quiet` and shown greyed out on the timeline. |
-| **Nightly quiet schedule** | Quiet mode turns on automatically between `quiet_from` and `quiet_to` (e.g. 22:00-07:00, local time, may cross midnight). Hours are editable in the dashboard. |
-| **Manual quiet toggle** | Works like a thermostat override: it flips the current state **until the next schedule boundary**. Toggle quiet on at 15:00 and it stays on until 22:00, then the schedule takes over. Toggle it off at 23:00 and the LED works again until 07:00. |
-| **Test LED** (button) | LED on for `test_s` (default 3 s), then back to whatever the rule says. Works even in quiet mode (you pressed it on purpose). Creates no episode. |
-
-Each episode records whether it happened in quiet mode and whether Stop LED was pressed during it, so the history still answers "why was the LED off at 14:02?".
-
-The rule and the schedule maths (especially the overnight wrap-around) are pure functions with no I/O, covered by the one test file.
-
----
-
-## 4. Requirements
-
-### Functional
-- **F1** Listen continuously to the microphone, starting automatically on boot.
-- **F2** Detect dog **barks** with a pretrained model; threshold and class list configurable without code changes.
-- **F3** Group detections into episodes with start time, end time, duration, number of hits, peak score and flags (quiet, LED stopped).
-- **F4** Keep a GPIO pin HIGH for the whole duration of an episode (LED now, relay later), with a maximum on-time safety limit. Pin number and active-high/low configurable.
-- **F5** Persist every episode, and hit window to a local database that survives reboots and network outages.
-- **F6** Dashboard on the LAN showing:
-  - a **timeline** of episodes (bars from start to end) for a chosen range (last 24 h by default, zoomable), bar width = how long it lasted, hover shows the duration, quiet episodes greyed out,
-  - per-day totals: number of episodes and total barking minutes,
-  - a table of recent episodes (start, duration, peak score, flags),
-  - a live status: barking / quiet, LED on/off, current bark probability.
-- **F7** Dashboard controls: **Stop LED**, **Quiet mode** toggle, **Test LED** (~3 s), and editing of the nightly quiet hours.
-- **F7a** Dashboard is an installable PWA (home-screen icon, opens full screen, app shell works offline) and is available in **English and Slovak**.
-- **F8** Quiet mode turns on and off automatically on a daily schedule; a manual toggle overrides it until the next schedule boundary.
-- **F9** The whole device is configured from scratch by one Ansible command against a fresh Raspberry Pi OS Lite image.
-
-### Non-functional
-- **N1** Runs on a Raspberry Pi Zero 2 W (4x Cortex-A53, 512 MB RAM): process < 150 MB RSS, average CPU < 50% of one core.
-- **N2** Works fully offline. No cloud services.
-- **N3** Survives crashes: systemd restarts the service; on start-up the LED is forced off and the controller starts from a known state.
-- **N4** SD card friendly: no continuous audio recording, logs to journald (size-capped), database writes only on hits, episode close and settings changes.
-- **N5** Correct timestamps: NTP enabled (the Pi has no RTC); store UTC, schedule and display in the configured local timezone.
-- **N6** Dashboard reachable on the LAN and over Tailscale only, never exposed to the public internet. Actions are `POST` only (so link previews or prefetching can't trigger them). No login in v1: anyone on the home network can press the buttons.
-
----
-
-## 5. Audio hardware and drivers
-
-**Hardware: Vention USB external sound card (metal, black).** It is a standard USB Audio Class device, so **no driver is needed**: the `snd-usb-audio` kernel module ships with Raspberry Pi OS and loads automatically. What we do need:
-
-- `alsa-utils` (`arecord -l` to find the card, `amixer`/`alsamixer` for mic gain) and `libportaudio2` (used by `sounddevice`).
-- An `/etc/asound.conf` defining a `bark_mic` PCM: `plug` → `dsnoop` → `hw:CARD=<name>`. `plug` converts to 16 kHz mono whatever the card natively supports; `dsnoop` lets several programs read the mic at once, so `just record` works while the detector is running. The card is referenced **by name**, not by number, so it doesn't break if card numbering changes after a reboot.
-- Mic **capture gain** set and persisted with `alsactl store` (Ansible does both). Gain matters: too low and barks score poorly, too high and everything clips. The first build step checks this with a test recording.
-- A micro-USB OTG adapter (the Zero 2 W's data port is micro-USB) and a **2.5 A** power supply.
-- The mic must suit the card's 3.5 mm input. Cheap USB cards usually provide "plug-in power" for electret mics (most clip-on/desk mics). Check whether the card has separate mic/headphone jacks or one combined 4-pole (TRRS) jack, and whether your mic plug matches.
-
----
-
-## 6. Data storage: SQLite instead of InfluxDB
-
-InfluxDB was the first idea, but it is a poor fit here:
-- The data is tiny: a busy day is maybe 50 episodes and a few hundred hit windows. That is not time-series scale.
-- InfluxDB 2.x idles at 100-200+ MB RAM, a third of the Zero 2 W's memory, next to a detector that needs its own headroom. InfluxDB 3 is heavier still.
-- The core query is "list episodes between A and B with their durations", which is a plain relational query.
-
-**SQLite** costs zero RAM when idle, is a single file, needs no server, and is in Python's stdlib. WAL mode lets dashboard reads run alongside detector writes.
-
-```sql
-CREATE TABLE episodes (
-  id           INTEGER PRIMARY KEY,
-  start_ts     REAL NOT NULL,          -- unix seconds, UTC
-  end_ts       REAL NOT NULL,
-  duration_s   REAL NOT NULL,
-  hits         INTEGER NOT NULL,
-  peak_score   REAL NOT NULL,
-  quiet        INTEGER NOT NULL,       -- 1 if quiet mode was on at any point
-  led_stopped  INTEGER NOT NULL        -- 1 if Stop LED was pressed during it
-);
-CREATE INDEX episodes_start ON episodes(start_ts);
-
-CREATE TABLE hits (
-  ts          REAL NOT NULL,
-  score       REAL NOT NULL,
-  episode_id  INTEGER REFERENCES episodes(id)
-);
-CREATE INDEX hits_ts ON hits(ts);
-
-CREATE TABLE settings (                -- values edited in the dashboard
-  key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to
-  value  TEXT NOT NULL
-);
-```
-
-Settings in the DB override the defaults from `config.toml`, so changes made in the dashboard survive restarts and re-running Ansible.
-
-If you later want Grafana, run it on another machine and point the [SQLite datasource plugin](https://grafana.com/grafana/plugins/frser-sqlite-datasource/) at a copy of this DB. Nothing in the detector changes.
-
----
-
-## 7. Dashboard
-
-**Same process as the detector, in its own thread.** The buttons have to drive the LED directly and the live view needs the current bark score; inside one process both are plain in-memory reads behind a lock, with no IPC, sockets or polling files. Python's stdlib `ThreadingHTTPServer` is enough; each request opens its own read-only SQLite connection.
-
-| Endpoint | |
-|---|---|
-| `GET /` | the dashboard (built React app) |
-| `GET /api/state` | barking?, quiet? (and why: schedule or manual), LED on?, current bark score, quiet hours |
-| `GET /api/episodes?from=&to=` | episodes in a range (unix seconds) |
-| `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per-day episode count and total barking seconds (inclusive range, for the calendar) |
-| `POST /api/led/stop` | Stop LED for the current episode |
-| `POST /api/led/test` | LED on for `test_s` |
-| `POST /api/quiet` | `{"on": true \| false}` manual override until the next schedule boundary |
-| `PUT /api/settings` | `{"quiet_from": "22:00", "quiet_to": "07:00"}` |
-
-The detector also serves the built dashboard (`dashboard/dist`) as static files, falling back to `index.html` for any non-`/api` path so client-side routes like `/history/2026-11-29` work on reload.
-
-### Front end (`dashboard/`, built)
-
-React + TypeScript + Vite, **React Router** for pages, **TanStack Query** for polling and mutations, **i18next / react-i18next** for English and Slovak, **vite-plugin-pwa** for the manifest and service worker. No chart or UI library: the timeline, daily bars and the dog are plain HTML/SVG + CSS, and nothing is loaded from the internet.
-
-| Route | Shows |
-|---|---|
-| `/` Live | an animated dog (barking / awake / asleep), status sentence, LED on/off chip, bark probability meter (the model's bark score as a %), **Stop LED**, **Test LED**, **Quiet mode** switch, last-24 h timeline, recent episodes |
-| `/history`, `/history/:date` | the selected day (today by default) as a timeline on top; below it a month calendar where each day is shaded by its number of episodes (click a day to select it, page through months), next to that day's episode table |
-| `/settings` | quiet hours (two time inputs), appearance (system / light / dark), language |
-
-- `/api/state` is polled every 2 s, the 24 h episode list every 10 s. Every control returns the new state, so buttons respond instantly.
-- **The dog** is one SVG rig (`src/Dog.tsx`) with three moods driven by CSS: **barking** (head up and bobbing, jaw snapping, sound waves) while an episode is active, **asleep** (head on paws, eyes shut, floating Zzz) in quiet mode, **awake** otherwise (tail wag, blinking, breathing). With reduced motion turned on, the poses stay and the animations stop.
-- **Languages**: `src/locales/en.json` and `sk.json`, including Slovak plural forms (1 epizóda, 2 epizódy, 5 epizód). The browser language is used on first visit; the choice in Settings is remembered per device; `?lng=sk` in a URL forces one. Dates and times follow the language, always 24-hour.
-- **PWA**: manifest, icons and an auto-updating service worker that caches the app shell (never `/api`). Browsers only install PWAs from a secure origin, so install it from the HTTPS Tailscale URL (section 8), not from `http://bark-detector.local`.
-- Light and dark themes: every colour token is a CSS `light-dark()` pair, so the OS setting is followed by default and Settings can force light or dark per device (stored in localStorage, applied before first paint). Amber is reserved for barking and the LED, indigo for quiet hours. The header shows the dog's head, glowing while the LED is on.
-- `mock/server.ts` is an in-memory stand-in for the Python API (fake 30-day history, a fake dog that barks 20 s out of every 90 s, working buttons). It doubles as the reference for the API contract.
+Everything runs from your laptop through [`just`](https://github.com/casey/just). `just` with no arguments lists all recipes.
 
 ```bash
-just install                    # npm ci
-just dev                        # mock API on :8090 + UI on :5173
-just dev-pi                     # UI against the real detector
-just test                       # time/quiet-hours helpers
-just build                      # -> dashboard/dist, copied to the Pi by `just deploy`
+just detector-setup             # detector/.venv + download YAMNet into detector/models
+just detect                     # listen on this machine's default mic, log hits and episodes (-v: every window)
+just classify tests/fixtures/dog-barking.wav   # score a 16 kHz mono WAV (path relative to detector/)
+just test                       # dashboard + detector tests
+
+just install && just dev        # dashboard + mock API at http://localhost:5173
+
+just provision                  # configure the Pi with Ansible
+just record 10                  # record 10 s from the Pi's mic into ./recordings
 ```
+
+Pi recipes reach the Pi over SSH as `bark-detector` (its Tailscale name). Until it has joined the tailnet, use an SSH alias: `BARK_PI=bark just record`.
 
 ---
 
-## 8. Remote access: Tailscale
+## How detection works
 
-> Details to be settled later; this is the intended shape.
-
-Same approach as the homelab Pi:
-- The `base` Ansible role adds Tailscale's apt repo (signed-by keyring), installs `tailscale` and enables `tailscaled`. **Joining the tailnet stays manual**: `just tailscale-connect` runs `sudo tailscale up` and prints a login URL to approve the device.
-- With MagicDNS the Pi is reachable as `bark-detector` from any of your devices, so the justfile's SSH recipes and `just dev-pi` work from anywhere.
-- `just tailscale-serve` runs `tailscale serve --bg 8080`, which publishes the dashboard at `https://bark-detector.<tailnet>.ts.net` with a real certificate. That HTTPS URL is what makes the PWA installable on your phone.
-- To decide later: Tailscale ACL tags for the Pi, whether the homelab's Caddy/Traefik should proxy it, and whether to keep the plain-HTTP LAN port open at all.
-
----
-
-## 9. Project structure
+The whole path from sound to episode, with the file that does each step:
 
 ```
-bark-detector/
-├── README.md
-├── justfile                      # every command: dev, test, build, provision, deploy, logs, record, tailscale
-├── docs/
-│   ├── architecture.svg          # diagram source
-│   └── architecture.png
-├── ansible/
-│   ├── inventory.ini             # the Pi's hostname / IP
-│   ├── site.yml                  # runs the three roles below
-│   ├── group_vars/all.yml        # GPIO pin, thresholds, quiet hours, timezone
-│   └── roles/
-│       ├── base/                 # apt upgrade, packages, timezone, NTP, journald size cap, Tailscale (not joined)
-│       ├── audio/                # asound.conf (bark_mic: plug + dsnoop, card by name), mic gain + alsactl store
-│       └── app/                  # user + gpio/audio groups, venv, copy code, download YAMNet + class map,
-│                                 # build dashboard locally + copy dist/, config.toml, systemd unit
-├── dashboard/                    # React PWA (built)
-│   ├── mock/server.ts            # dev-only fake API
-│   ├── public/                   # app icons (icon.svg + PNGs for the manifest)
-│   └── src/
-│       ├── main.tsx              # router + query client
-│       ├── api.ts                # API types + TanStack Query hooks
-│       ├── i18n.ts               # i18next setup, language detection
-│       ├── theme.ts              # system / light / dark preference
-│       ├── locales/              # en.json, sk.json
-│       ├── time.ts               # formatting, quiet-hours windows (+ time.test.ts)
-│       ├── Dog.tsx               # animated dog (barking / idle / sleeping)
-│       ├── components.tsx        # Layout, LedChip, Timeline, EpisodeTable
-│       ├── pages/                # Live, History (timeline + calendar), Settings
-│       └── styles.css
-└── detector/
-    ├── pyproject.toml            # numpy, sounddevice, ai-edge-litert, gpiozero, lgpio
-    ├── config.example.toml
-    ├── bark_detector/
-    │   ├── __main__.py           # wiring: capture loop -> gate -> model -> tracker -> led/db; starts web thread
-    │   ├── model.py              # YAMNet wrapper, class lookup by name, bark_score()
-    │   ├── episodes.py           # pure episode state machine (no I/O)
-    │   ├── led.py                # led_on rule, quiet schedule + override, gpiozero output
-    │   ├── store.py              # SQLite schema + reads/writes
-    │   └── web.py                # ThreadingHTTPServer, JSON API, serves dashboard/dist
-    └── tests/
-        └── test_logic.py         # episodes from fake (ts, score) sequences; led_on rule; overnight schedule
+mic ──► ALSA bark_mic ──► sounddevice ──► 0.975 s window ──► loudness gate ──► YAMNet ──► bark score ──► episode tracker
+        (48 kHz → 16 kHz)  (0.5 s blocks)   (slides by 0.5 s)   (skip silence)    (521 scores)  (max of 3)     (start/extend/close)
+        asound.conf        listen.py        listen.py           listen.py         model.py      model.py       episodes.py
 ```
 
-### Runtime stack on the Pi
+### 1. Getting 16 kHz mono audio
 
-| Piece | Choice | Why |
+YAMNet expects **16 000 samples per second, one channel, as floats in [-1, 1]**. Where they come from depends on the input:
+
+**From the microphone (live).** The USB sound card only records at 44.1 or 48 kHz. ALSA, the Linux sound layer, converts it on the way in. `/etc/asound.conf` (from the Ansible `audio` role) defines a virtual input called `bark_mic` made of two stages:
+
+- `dsnoop` opens the real card (`hw:CARD=Device`, 48 kHz, 16-bit, mono) and shares it, so the detector and `just record` can listen at the same time.
+- `plug` converts whatever a program asks for. The detector asks for 16 kHz float32, so `plug` resamples 48 → 16 kHz with the `speexrate` resampler (which low-pass filters properly instead of just dropping samples) and converts the integers to floats.
+
+The detector opens that device with `sounddevice` (a Python wrapper around the PortAudio C library) and calls `stream.read(8000)` in a loop. Each call **blocks until the next 8000 samples (0.5 s) have arrived** and returns them as a float32 array. PortAudio keeps buffering in the background while the model runs, so no audio is lost unless processing falls behind for long enough to overflow that buffer. When that happens a warning is logged.
+
+On a laptop, `device = ''` in the config means the system default mic. macOS does the resampling instead of ALSA.
+
+**From a WAV file (`classify`, tests).** The whole file is read into memory with Python's `wave` module. It must already be 16 kHz mono 16-bit (`ffmpeg -i in.mp3 -ar 16000 -ac 1 out.wav` converts anything). The 16-bit integers are divided by 32768 to get floats in [-1, 1]: the same format the mic path produces.
+
+### 2. The sliding window
+
+YAMNet classifies one **0.975 s** chunk at a time: exactly **15 600 samples**. The detector advances by a **hop of 0.5 s (8000 samples)**, so consecutive windows overlap by 7600 samples (~49 %):
+
+```
+time  0.0      0.5      1.0      1.5      2.0 s
+      [window 1 ......]
+               [window 2 ......]
+                        [window 3 ......]
+```
+
+Overlap matters because a bark lasts 0.1–0.3 s. With windows end to end, a bark straddling a boundary would be half in each and might score low in both. With 50 % overlap, every bark lands fully inside at least one window.
+
+- **Live**, the detector keeps a 15 600-sample array `buf`. After each 0.5 s read it drops the oldest 8000 samples and appends the new 8000 (`np.concatenate((buf[HOP:], block))`), so `buf` always holds **the last 0.975 s** of audio. It starts as zeros, so the first window is mostly silence. That's harmless.
+- **From a file**, the windows are simply slices at offsets 0, 8000, 16 000, … samples. Leftover audio shorter than a full window at the end is ignored; a file shorter than one window is padded with silence.
+
+Each window gets a timestamp, `ts`: the time its first sample was recorded (live: now − 0.975 s; file: offset ÷ 16 000).
+
+### 3. Loudness gate (live only)
+
+Before the model runs, the detector computes the window's **RMS** (root mean square: the square root of the average squared sample, a measure of loudness). If it's below `rms_floor` (default 0.01, about −40 dBFS), the window counts as "no bark" without running the model. A quiet room on the MacBook mic measures 0.0005–0.001, so most of a night costs almost no CPU. `classify` and the tests skip the gate: they always run the model.
+
+### 4. YAMNet
+
+[YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet) is a sound classifier Google trained on [AudioSet](https://research.google.com/audioset/): about 2 million 10-second YouTube clips, each labelled with the sounds in it, from a list of **521 classes** ("Speech", "Dog", "Bark", "Chainsaw", "Traffic noise", …). We use its TensorFlow Lite build (4 MB), run by Google's LiteRT runtime (`ai-edge-litert`), with no TensorFlow installed. `model.py` loads it once at start-up.
+
+Inside the model, one window goes through:
+
+1. **Spectrogram.** The 0.975 s waveform is cut into short overlapping frames: 25 ms long, every 10 ms, so 96 frames. A Fourier transform (`RFFT2D` in the model) turns each frame into how much energy it has at each frequency.
+2. **Mel scale + log.** Those frequencies are grouped into 64 bands between 125 and 7500 Hz, spaced like human hearing (narrow at low pitch, wide at high). Taking the logarithm compresses loud and quiet into a similar range. The result is a 96 × 64 "image" of the sound: time across, pitch up, brightness = loudness. A bark shows up as short, bright vertical blobs with harmonic stripes.
+3. **MobileNet.** A convolutional neural network, the kind used for image recognition, built to be cheap: 28 layers mostly of depthwise-separable convolutions. Early layers detect small patterns (an onset, a harmonic); later layers combine them into larger ones (a bark-shaped burst).
+4. **Embedding.** The final feature maps are averaged into **1024 numbers** that summarise the window. (A future custom classifier would be trained on these. See NEXT_STEPS.)
+5. **Classifier.** One dense layer maps the 1024 numbers to 521 values, and a **sigmoid** squashes each into 0–1.
+
+The sigmoid (rather than a softmax) means **each class is scored independently**. The scores don't add up to 1, and several can be high at once. For the demo bark recording, one window scores `Animal 0.99`, `Domestic animals, pets 0.98`, `Dog 0.98` and `Bark 0.92` together, because AudioSet labels a bark with all of its parent classes too.
+
+Why 15 600 samples: 96 frames 10 ms apart, plus one extra 15 ms so the last 25 ms frame fits: 0.96 + 0.015 = 0.975 s.
+
+### 5. Bark score and hit
+
+`model.py` turns 521 scores into one number:
+
+```python
+bark_score = max(scores[c] for c in ['Bark', 'Bow-wow', 'Yip'])
+hit = bark_score >= threshold   # default 0.5
+```
+
+The classes are looked up **by name** in `yamnet_class_map.csv` at start-up, never by hard-coded index (one of the reference projects got its indices wrong). The parent classes `Dog` and `Animal` are deliberately left out. They fire on whining, howling and other animals: the birds test clip scores 0.96 for `Animal` and 0.00 for bark.
+
+### 6. Episode tracker
+
+Hits are noisy: a dog barks, pauses, barks again, and one window in a run of barking may score low. `episodes.py` is a small state machine (pure logic, no I/O) that turns the stream of hits into episodes:
+
+- **Idle + hit** → an episode starts at this window's `ts`.
+- **Barking + hit** → extend it: remember the time of this hit, keep its score.
+- **Barking, no hit for `calm_s`** (3 s) → close it. It ends at the last hit + 0.975 s (the end of that window).
+- **Fewer than `min_hits`** (2) when it closes → dropped as a probable false positive.
+- **Longer than `max_episode_s`** (10 min) → force-closed, so a relay driven by it can't stay on forever.
+
+Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. The live loop currently logs them. Next they'll drive the LED and be stored in SQLite.
+
+Latency from bark to "episode start" is at most one hop plus inference: **under a second**.
+
+### Tests
+
+`just test` runs:
+
+- `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length).
+- `detector/tests/test_model.py`: real recordings in `detector/tests/fixtures/` through the model and tracker, exactly like the live loop. The barking clip must give **one episode**; speech, chainsaw, plane, birds and traffic must give **zero hits**. Skipped until `just detector-setup` has run.
+
+| Clip | Strongest YAMNet class | Bark score |
 |---|---|---|
-| OS | Raspberry Pi OS Lite **64-bit** (Bookworm or Trixie) | LiteRT wheels exist for aarch64 only |
-| Python | system Python in a venv | no conda (too heavy for 512 MB) |
-| Inference | `ai-edge-litert` (successor of `tflite-runtime`) | ~4 MB model, no TensorFlow |
-| Audio | `sounddevice` + `libportaudio2` | simple blocking reads, used by barkdog |
-| GPIO | `gpiozero` with `lgpio` backend | default on current Pi OS; `RPi.GPIO` is legacy |
-| DB | `sqlite3` (stdlib) | see section 6 |
-| Web | `http.server` (stdlib), threaded | static files + a few JSON endpoints |
-| Service | systemd `bark-detector.service` | auto-start, restart on failure |
-| Dashboard | React build, made on your laptop | no Node.js on the Pi |
+| dog-barking (12.6 s) | Animal 0.99 | **0.92**, 22 of 24 windows hit |
+| speech | Speech 1.00 | 0.00 |
+| chainsaw | Engine 0.67, Chainsaw 0.59 | 0.00 |
+| plane | Vehicle 0.85 | 0.00 |
+| birds | Bird 0.97, Animal 0.96 | 0.00 |
+| traffic | Traffic noise 0.89 | 0.00 |
 
-### Configuration (`/etc/bark-detector/config.toml`, rendered by Ansible)
+---
+
+## Hardware
+
+- **Raspberry Pi Zero 2 W** (4× Cortex-A53, 512 MB RAM) running Raspberry Pi OS Lite 64-bit (Trixie), 2.5 A power supply.
+- **Vention USB external sound card** (black metal, C-Media chip). USB Audio Class, so no driver: Linux's `snd-usb-audio` handles it. It has **two 3-pole jacks: pink = mic, green = headphones**. ALSA calls it `Device`. Connected through a micro-USB OTG adapter.
+- **Microphone:** anything with a **3-pole plug** goes straight into the pink jack. A **4-pole phone mic** (lavalier, EarPods) does not: in a 3-pole socket its mic contact touches ground and it records pure silence. It needs a headset splitter (one 4-pole socket → pink + green 3-pole plugs). A plain 4-to-3-pole reducer doesn't work either.
+- **Later:** LED on GPIO17 (330 Ω to GND), then an opto-isolated relay module.
+
+---
+
+## The Pi: provisioning
+
+`just provision` runs `ansible/site.yml` against the host in `ansible/inventory.ini`, as the `rpi` user with passwordless sudo. Extra arguments pass through (`just provision --check`, `just provision --tags audio`).
+
+| Role | Does |
+|---|---|
+| `base` | apt upgrade; timezone (`Europe/Prague`) and NTP (the Pi has no clock battery); caps journald at 50 MB; installs Tailscale from its apt repo (joining stays manual) |
+| `audio` | installs `alsa-utils`, `libportaudio2`, `libasound2-plugins`; writes `/etc/asound.conf` with `bark_mic`; sets mic capture gain and turns the card's auto gain control off; saves mixer levels with `alsactl store` (restored on boot) |
+
+Settings live in `ansible/group_vars/all.yml`. **Mic gain** (`mic_capture_volume`, 0–35) is set there: try levels with `just mixer` and `just record`, then write the value into the file so the next provision keeps it. Auto gain control is off because it boosts the noise floor in silence and squashes loud barks, which makes scores unsteady.
+
+**Tailscale** (one-time): `just tailscale-connect` prints a login URL to approve the Pi. `just tailscale-serve` publishes port 8080 at `https://bark-detector.<tailnet>.ts.net`, which the dashboard needs to be installable as an app (browsers only install PWAs over HTTPS).
+
+Other Pi recipes: `just ssh`, `just record [seconds]`, `just mixer`, `just mixer-save`. `just status`, `just logs`, `just restart`, `just deploy` and `just db-pull` are for the detector service, which isn't deployed yet.
+
+---
+
+## Configuration
+
+`detector/config.example.toml` is the local dev config (relative paths, default mic). On the Pi, Ansible will render `/etc/bark-detector/config.toml` with `device = 'bark_mic'` and absolute paths.
 
 ```toml
-timezone = "Europe/Prague"
-
 [audio]
-device = "bark_mic"        # ALSA PCM from asound.conf
+device = ''                # '' = system default input; on the Pi: 'bark_mic'
 rms_floor = 0.01           # loudness gate; 0 disables it
 
 [model]
-path = "/opt/bark-detector/models/yamnet.tflite"
-class_map = "/opt/bark-detector/models/yamnet_class_map.csv"
-bark_classes = ["Bark", "Bow-wow", "Yip"]
+path = 'models/yamnet.tflite'
+class_map = 'models/yamnet_class_map.csv'
+bark_classes = ['Bark', 'Bow-wow', 'Yip']
 threshold = 0.5
 threads = 2
 
@@ -308,48 +182,67 @@ threads = 2
 calm_s = 3.0
 min_hits = 2
 max_episode_s = 600
-
-[led]
-pin = 17
-active_high = true
-test_s = 3.0
-quiet_from = "22:00"       # defaults; dashboard edits are stored in the DB
-quiet_to = "07:00"
-
-[storage]
-db = "/var/lib/bark-detector/barks.db"
-
-[web]
-port = 8080
 ```
 
 ---
 
-## 10. Build order
+## Dashboard
 
-1. **Ansible base + audio**: flash Pi OS Lite 64-bit with SSH enabled, `just provision`, then `just tailscale-connect`. Confirm `just record 10` gives clean audio from the Vention card (tune gain with `just mixer`, then `just mixer-save`).
-2. **Model smoke test**: script that classifies a WAV file and prints the top 5 classes. Try real bark recordings and household noise (TV, doors, dishes).
-3. **Live detector, log only**: capture loop + gate + model + episode tracker, printing episodes. Measure CPU, RAM and inference time on the device.
-4. **Calibrate** `threshold`, `rms_floor`, `calm_s`, `min_hits` against a day of real use.
-5. **LED**: GPIO17 → 330 Ω resistor → LED → GND; controller rule + quiet schedule.
-6. **SQLite persistence**.
-7. **Python API** matching `dashboard/mock/server.ts`, then point the built dashboard at it. (The React dashboard itself is done.)
-8. **Relay**: swap the LED for an opto-isolated relay module that switches on 3.3 V logic. Behaviour is unchanged: on for the whole episode, 10 min safety limit.
+React + TypeScript + Vite in `dashboard/`. It runs against `dashboard/mock/server.ts`, an in-memory fake of the detector's API: 30 days of fake history, a fake dog that barks 20 s out of every 90 s, working buttons. The mock is also the reference for the API the detector will serve.
 
-## 11. Later (not in the first version)
-
-- **Save audio clips per episode** (16 kHz mono WAV, ~32 KB/s) with playback in the dashboard. Very useful for checking false positives, but adds SD card writes; add once calibration needs it.
-- **Exclusion classes** (barkdog-style): ignore a hit if e.g. `Speech` or `Television` scores higher.
-- **Custom classifier head** on YAMNet embeddings, trained on clips from this device, if YAMNet alone gives too many false positives in your environment.
-- **Dashboard login** (HTTP basic auth) if the home network isn't trusted.
-- Notifications (ntfy / Telegram) on long episodes.
-
-## 12. Decisions made
-
-| Question | Answer |
+| Route | Shows |
 |---|---|
-| Board | Raspberry Pi Zero 2 W |
-| Sound card | Vention USB external sound card (USB Audio Class, no driver) |
-| What triggers | Barks only (`Bark`, `Bow-wow`, `Yip`) |
-| Relay behaviour | On for the whole episode |
-| Dashboard controls | Stop LED (current episode), Quiet mode (manual + nightly schedule), Test LED (3 s) |
+| `/` Live | animated dog (barking / awake / asleep), status, LED on/off, bark probability meter, **Stop LED**, **Test LED**, **Quiet mode**, last-24 h timeline, recent episodes |
+| `/history`, `/history/:date` | the day's timeline; a month calendar shaded by number of episodes; that day's episode table |
+| `/settings` | quiet hours, appearance (system / light / dark), language |
+
+- **Libraries:** React Router, TanStack Query (polls `/api/state` every 2 s, episodes every 10 s), i18next (English and Slovak, with Slovak plurals), vite-plugin-pwa (installable, app shell works offline, never caches `/api`). No chart or UI library: the timeline, bars and the dog are plain HTML/SVG + CSS.
+- **The dog** (`src/Dog.tsx`) is one SVG with three CSS-driven moods. With reduced motion on, the poses stay and the animations stop.
+- **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the LED; indigo means quiet hours.
+
+`just dev` (mock + UI), `just dev-pi` (UI against the real Pi), `just build` (→ `dashboard/dist`).
+
+---
+
+## Project layout
+
+```
+bark-detector/
+├── README.md, NEXT_STEPS.md, justfile
+├── docs/architecture.svg/.png
+├── ansible/
+│   ├── ansible.cfg, inventory.ini, site.yml
+│   ├── group_vars/all.yml          # timezone, journald cap, sound card name, mic gain
+│   └── roles/
+│       ├── base/                   # upgrade, timezone, NTP, journald, Tailscale
+│       └── audio/                  # asound.conf (bark_mic), mixer levels
+├── detector/
+│   ├── pyproject.toml              # numpy, sounddevice, ai-edge-litert
+│   ├── config.example.toml
+│   ├── models/                     # yamnet.tflite + class map (downloaded, gitignored)
+│   ├── bark_detector/
+│   │   ├── __main__.py             # CLI: listen (default) or classify
+│   │   ├── listen.py               # live loop: capture, window, gate, model, tracker, stats
+│   │   ├── classify.py             # WAV file -> per-window scores and top classes
+│   │   ├── model.py                # YAMNet wrapper, bark classes by name, bark_score()
+│   │   └── episodes.py             # episode state machine (no I/O)
+│   └── tests/
+│       ├── test_logic.py           # episode tracker
+│       ├── test_model.py           # fixtures end to end
+│       └── fixtures/               # dog-barking, speech, chainsaw, plane, birds, traffic (16 kHz WAV)
+└── dashboard/
+    ├── mock/server.ts              # fake API, also the API reference
+    └── src/                        # main.tsx, api.ts, i18n.ts, theme.ts, time.ts, Dog.tsx,
+                                    # components.tsx, pages/, locales/, styles.css
+```
+
+---
+
+## Design decisions
+
+- **Pretrained YAMNet instead of training a model.** It already knows `Bark`, `Bow-wow` and `Yip` from millions of clips; the TFLite file is 4 MB and needs only the small LiteRT runtime. No training data to collect. If false positives become a problem, train a tiny classifier on its 1024-number embeddings using clips from this device.
+- **Our own small implementation, borrowing ideas.** From three existing projects: overlapping windows, classes looked up by name and the episode model from [barkdog](https://gitlab.com/lbstephane/barkdog); the loudness gate from [pdlje82/bark_detector](https://github.com/pdlje82/bark_detector). [woofalytics](https://github.com/mdoulaty/woofalytics) needs PyTorch, which is too heavy for 512 MB. None of them has GPIO, a database or this dashboard.
+- **Python.** LiteRT, numpy, sounddevice and gpiozero are all first-class there; there's no good LiteRT runtime for Node.js on ARM.
+- **SQLite, not InfluxDB** (planned). A busy day is ~50 episodes, InfluxDB idles at 100–200 MB RAM, and the main query ("episodes between A and B") is plain SQL.
+- **Dashboard in the same process as the detector** (planned). The buttons drive the LED and the live view needs the current score; inside one process both are plain memory reads, with no IPC.
+- **SD-card friendly.** No continuous audio recording, logs to a size-capped journald, database writes only on hits, episode close and settings changes.

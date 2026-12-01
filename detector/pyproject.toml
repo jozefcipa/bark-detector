@@ -1,0 +1,12 @@
+[project]
+name = 'bark-detector'
+version = '0.1.0'
+requires-python = '>=3.11'
+dependencies = [
+  'numpy',
+  'sounddevice',
+  'ai-edge-litert',
+]
+
+[tool.setuptools]
+packages = ['bark_detector']

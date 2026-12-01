@@ -33,18 +33,38 @@ dev:
 dev-pi:
     cd dashboard && API_URL=http://{{pi}}:8080 npx vite
 
-# Run all tests (dashboard now, detector once it exists).
+# Run all tests: dashboard, then detector.
 test:
     #!/usr/bin/env bash
     set -euo pipefail
     (cd dashboard && npm test)
-    if [ -d detector/tests ]; then
-      (cd detector && python3 -m unittest discover tests)
-    fi
+    # model test is skipped until `just detector-setup` has made the venv and downloaded YAMNet
+    py=python3; [ -x detector/.venv/bin/python ] && py=.venv/bin/python
+    (cd detector && $py -m unittest discover tests)
 
 # Type-check and build the dashboard into dashboard/dist.
 build:
     cd dashboard && npm run build
+
+# --- detector (local) --------------------------------------------------------
+
+yamnet_url := 'https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/audio_classification/android/lite-model_yamnet_classification_tflite_1.tflite'
+class_map_url := 'https://raw.githubusercontent.com/tensorflow/models/master/research/audioset/yamnet/yamnet_class_map.csv'
+
+# Create detector/.venv and download YAMNet + its class map into detector/models.
+detector-setup:
+    cd detector && python3 -m venv .venv && .venv/bin/pip install -q -e .
+    mkdir -p detector/models
+    curl -sSfLo detector/models/yamnet.tflite {{yamnet_url}}
+    curl -sSfLo detector/models/yamnet_class_map.csv {{class_map_url}}
+
+# Listen on this machine's default mic and log hits and episodes. Add -v for every window's score.
+detect *args:
+    cd detector && .venv/bin/python -m bark_detector {{args}}
+
+# Score a 16 kHz mono WAV, e.g. `just classify ../recordings/x.wav` (path relative to detector/).
+classify wav:
+    cd detector && .venv/bin/python -m bark_detector classify {{wav}}
 
 # --- provision + deploy (Ansible, from this machine) ------------------------
 

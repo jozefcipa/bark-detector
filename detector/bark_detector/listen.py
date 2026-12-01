@@ -1,0 +1,89 @@
+"""Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker."""
+import logging
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .episodes import EpisodeTracker
+from .model import HOP, SAMPLE_RATE, WINDOW, WINDOW_S, Yamnet, load_model
+
+log = logging.getLogger('bark_detector')
+STATS_EVERY_S = 60
+
+
+@dataclass
+class Stats:
+    """Periodic counters: how much the RMS gate skips and how long inference takes."""
+    windows: int = 0
+    gated: int = 0
+    infer_s: float = 0.0
+    report_at: float = field(default_factory=lambda: time.monotonic() + STATS_EVERY_S)
+
+    def maybe_report(self) -> None:
+        if time.monotonic() < self.report_at:
+            return
+        ran = self.windows - self.gated
+        log.info('stats: %d windows, %d%% gated, inference avg %.0f ms', self.windows,
+                 100 * self.gated // self.windows, 1000 * self.infer_s / ran if ran else 0)
+        self.windows = self.gated = 0
+        self.infer_s = 0.0
+        self.report_at += STATS_EVERY_S
+
+
+def sliding_windows(stream) -> Iterator[tuple[float, np.ndarray]]:
+    """Yield (window start ts, WINDOW samples) every HOP samples read from the stream."""
+    buf = np.zeros(WINDOW, dtype=np.float32)
+    while True:
+        block, overflowed = stream.read(HOP)
+        if overflowed:
+            log.warning('audio overflow: inference is falling behind')
+        buf = np.concatenate((buf[HOP:], block[:, 0]))
+        yield time.time() - WINDOW_S, buf
+
+
+def score_window(model: Yamnet, window: np.ndarray, rms_floor: float, stats: Stats) -> float:
+    """Bark score for one window; quiet windows below rms_floor skip inference and score 0."""
+    stats.windows += 1
+    rms = float(np.sqrt(np.mean(window ** 2)))
+    score = 0.0
+    if rms < rms_floor:
+        stats.gated += 1
+    else:
+        t0 = time.perf_counter()
+        score = model.bark_score(model.scores(window))
+        stats.infer_s += time.perf_counter() - t0
+    log.debug('rms %.4f bark %.2f', rms, score)
+    return score
+
+
+def track(tracker: EpisodeTracker, ts: float, score: float, threshold: float) -> None:
+    """Feed one window to the tracker and log hits, kept episodes and dropped ones."""
+    hit = score >= threshold
+    was_barking = tracker.current is not None
+    ep = tracker.update(ts, score, hit)
+    if hit:
+        log.info('%s bark %.2f', 'hit' if was_barking else 'episode start, hit', score)
+    if ep:
+        log.info('episode: %.1f s, %d hits, peak %.2f', ep.duration, len(ep.hits), ep.peak)
+    elif was_barking and tracker.current is None:
+        log.info('episode dropped: fewer than %d hits', tracker.min_hits)
+
+
+def listen(cfg: dict) -> None:
+    import sounddevice as sd  # needs PortAudio, so only import when listening
+
+    model = load_model(cfg)
+    threshold = cfg['model']['threshold']
+    rms_floor = cfg['audio']['rms_floor']
+    tracker = EpisodeTracker(window_s=WINDOW_S, **cfg['episodes'])
+    stats = Stats()
+
+    device = cfg['audio']['device'] or None
+    with sd.InputStream(device=device, samplerate=SAMPLE_RATE, channels=1, dtype='float32', blocksize=HOP) as stream:
+        log.info('listening on %s, threshold %.2f, rms floor %.3f', device or 'default input', threshold, rms_floor)
+        for ts, window in sliding_windows(stream):
+            score = score_window(model, window, rms_floor, stats)
+            track(tracker, ts, score, threshold)
+            stats.maybe_report()

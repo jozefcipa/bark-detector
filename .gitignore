@@ -1,3 +1,7 @@
 recordings/
 data/
 .DS_Store
+detector/.venv/
+detector/models/
+*.egg-info/
+__pycache__/

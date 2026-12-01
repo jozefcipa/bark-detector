@@ -1,0 +1,4 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/detector/.venv/bin/python",
+  "python.analysis.extraPaths": ["${workspaceFolder}/detector"]
+}

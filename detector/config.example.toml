@@ -1,0 +1,18 @@
+# Local dev config. On the Pi, Ansible renders /etc/bark-detector/config.toml instead.
+# Relative paths resolve against the directory you run from (detector/).
+
+[audio]
+device = ''                # '' = system default input (laptop mic); on the Pi: 'bark_mic'
+rms_floor = 0.01           # loudness gate; 0 disables it
+
+[model]
+path = 'models/yamnet.tflite'
+class_map = 'models/yamnet_class_map.csv'
+bark_classes = ['Bark', 'Bow-wow', 'Yip']
+threshold = 0.5
+threads = 2
+
+[episodes]
+calm_s = 3.0
+min_hits = 2
+max_episode_s = 600
