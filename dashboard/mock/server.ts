@@ -36,7 +36,7 @@ for (let t = nowTs() - 90 * DAY; t < nowTs() - 300; t += 600 + Math.random() * 6
     hits: Math.max(2, Math.round(duration * 1.2)),
     peak_score: 0.5 + Math.random() * 0.48,
     quiet: inSchedule(t),
-    led_stopped: Math.random() < 0.06,
+    relay_stopped: Math.random() < 0.06,
   })
 }
 
@@ -50,7 +50,7 @@ function state(): State {
   const cycle = t % 90
   const barking = cycle < 20
   const episodeStart = barking ? t - cycle : null
-  const ledStopped = episodeStart !== null && stoppedEpisode === episodeStart
+  const relayStopped = episodeStart !== null && stoppedEpisode === episodeStart
   const testActive = t < testUntil
   // A manual override lasts until the next boundary, after which the schedule keeps the same
   // state until the boundary after that, so the visible state flips at b[1]
@@ -59,8 +59,8 @@ function state(): State {
     barking,
     episode_start: episodeStart,
     score: barking ? 0.6 + Math.random() * 0.35 : Math.random() * 0.15,
-    led_on: testActive || (barking && !quiet && !ledStopped),
-    led_stopped: ledStopped,
+    relay_on: testActive || (barking && !quiet && !relayStopped),
+    relay_stopped: relayStopped,
     test_active: testActive,
     quiet,
     quiet_reason: override !== null ? 'manual' : scheduled ? 'schedule' : null,
@@ -117,14 +117,14 @@ createServer(async (req, res) => {
     }
     return json(res, 200, { days })
   }
-  if (route === 'POST /api/led/stop') {
+  if (route === 'POST /api/relay/stop') {
     const s = state()
-    if (s.led_on && !s.test_active) {
+    if (s.relay_on && !s.test_active) {
       stoppedEpisode = s.episode_start
     }
     return json(res, 200, state())
   }
-  if (route === 'POST /api/led/test') {
+  if (route === 'POST /api/relay/test') {
     testUntil = nowTs() + 3
     return json(res, 200, state())
   }

@@ -18,7 +18,7 @@ except ImportError:  # Flask lives in detector/.venv
     ready = False
 
 
-class FakeLed:
+class FakeRelay:
     on = False
 
     def set(self, on: bool) -> None:
@@ -34,7 +34,7 @@ class TestApi(unittest.TestCase):
         (root / 'dist').mkdir()
         (root / 'dist' / 'index.html').write_text('<!doctype html><title>app</title>')
         cls.store = Store(str(root / 'barks.db'))
-        cls.alert = Alert(FakeLed(), '22:00', '07:00')
+        cls.alert = Alert(FakeRelay(), '22:00', '07:00')
         cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.alert, cls.store)
         cls.base = f'http://127.0.0.1:{cls.server.server_port}'
 
@@ -67,7 +67,7 @@ class TestApi(unittest.TestCase):
     def test_state(self):
         status, s = self.call('/api/state')
         self.assertEqual(status, 200)
-        self.assertEqual(set(s), {'barking', 'episode_start', 'score', 'led_on', 'led_stopped', 'test_active',
+        self.assertEqual(set(s), {'barking', 'episode_start', 'score', 'relay_on', 'relay_stopped', 'test_active',
                                   'quiet', 'quiet_reason', 'quiet_until', 'quiet_from', 'quiet_to'})
 
     def test_episodes_in_range(self):
@@ -76,7 +76,7 @@ class TestApi(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([e['duration_s'] for e in body['episodes']], [10, 5])
         e = body['episodes'][1]
-        self.assertEqual((e['hits'], e['peak_score'], e['quiet'], e['led_stopped']), (2, 0.9, True, False))
+        self.assertEqual((e['hits'], e['peak_score'], e['quiet'], e['relay_stopped']), (2, 0.9, True, False))
 
     def test_stats_per_local_day(self):
         status, body = self.call('/api/stats?from=2026-06-01&to=2026-06-03')
@@ -93,10 +93,10 @@ class TestApi(unittest.TestCase):
                 self.assertEqual(self.call(f'/api/stats?{q}')[0], 400)
 
     def test_controls_return_state(self):
-        status, s = self.call('/api/led/test', 'POST')
-        self.assertEqual((status, s['test_active'], s['led_on']), (200, True, True))
-        status, s = self.call('/api/led/stop', 'POST')  # ignored during a test
-        self.assertEqual((status, s['led_stopped']), (200, False))
+        status, s = self.call('/api/relay/test', 'POST')
+        self.assertEqual((status, s['test_active'], s['relay_on']), (200, True, True))
+        status, s = self.call('/api/relay/stop', 'POST')  # ignored during a test
+        self.assertEqual((status, s['relay_stopped']), (200, False))
 
     def test_quiet_validates_body(self):
         self.assertEqual(self.call('/api/quiet', 'POST', {'on': 'yes'})[0], 400)

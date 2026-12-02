@@ -11,9 +11,9 @@
     "history": "History",
     "settings": "Settings"
   },
-  "led": {
-    "on": "LED on",
-    "off": "LED off"
+  "relay": {
+    "on": "Relay on",
+    "off": "Relay off"
   },
   "dog": {
     "barking": "A dog barking",
@@ -22,13 +22,13 @@
   },
   "live": {
     "connecting": "Connecting to the detector…",
-    "testingTitle": "Testing the LED",
+    "testingTitle": "Testing the relay",
     "testingDetail": "It turns off again in a few seconds.",
     "barkingTitle": "Barking now",
     "startedAt": "Started at {{time}}.",
-    "ledOn": "The LED is on.",
-    "ledQuiet": "The LED stays off in quiet mode.",
-    "ledStopped": "The LED is stopped until the barking ends.",
+    "relayOn": "The relay is on.",
+    "relayQuiet": "The relay stays off in quiet mode.",
+    "relayStopped": "The relay is stopped until the barking ends.",
     "quietTitle": "All quiet",
     "lastBark": "Last barking ended at {{time}} and lasted {{duration}}.",
     "noneRecent": "No barking in the last 24 hours.",
@@ -37,8 +37,8 @@
     "quietStarts": "Quiet mode starts at {{time}}.",
     "noQuietHours": "No quiet hours set.",
     "score": "Bark probability",
-    "stop": "Stop LED",
-    "test": "Test LED",
+    "stop": "Stop relay",
+    "test": "Test relay",
     "quiet": "Quiet mode",
     "failed": "That didn't work: {{message}}",
     "last24": "Last 24 hours"
@@ -55,10 +55,10 @@
     "started": "Started",
     "duration": "Barked for",
     "peak": "Peak probability",
-    "led": "LED",
-    "ledOn": "On",
-    "ledStopped": "Stopped",
-    "ledQuiet": "Off, quiet mode"
+    "relay": "Relay",
+    "relayOn": "On",
+    "relayStopped": "Stopped",
+    "relayQuiet": "Off, quiet mode"
   },
   "history": {
     "summary_one": "{{count}} barking episode, {{duration}} of barking in total.",
@@ -84,7 +84,7 @@
     "title": "Settings",
     "loading": "Loading settings…",
     "quietHours": "Quiet hours",
-    "quietHint": "Every day between these times the LED stays off. Barking is still detected and recorded. Set both to the same time to turn the schedule off.",
+    "quietHint": "Every day between these times the relay stays off. Barking is still detected and recorded. Set both to the same time to turn the schedule off.",
     "from": "From",
     "to": "To",
     "save": "Save quiet hours",

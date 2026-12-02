@@ -6,11 +6,11 @@ Temporary: the remaining plan, moved out of the README as things get built. Dele
 
 1. ~~Ansible base + audio~~ (done). **Open: a working mic.** The Vention card's pink jack is 3-pole; the 4-pole lavalier needs a headset splitter (4-pole socket → pink + green plugs), or use a 3-pole mic. Then set `mic_capture_volume` in `ansible/group_vars/all.yml` from a `just record` test.
 2. ~~Model smoke test~~ (done: `just classify`, fixtures in `detector/tests/fixtures/`).
-3. ~~Live detector, LED, SQLite, API~~ (done, working on a laptop).
+3. ~~Live detector, relay, SQLite, API~~ (done, working on a laptop).
 4. **`app` Ansible role + systemd** (below), so `just deploy` puts the detector on the Pi.
-5. **On the Pi:** check PortAudio lists `bark_mic` (`python -m sounddevice`), then measure CPU, RAM and inference time (the loop logs a stats line every minute). Wire the LED (GPIO17 → 330 Ω → LED → GND) and try Test LED from the dashboard.
+5. **On the Pi:** check PortAudio lists `bark_mic` (`python -m sounddevice`), then measure CPU, RAM and inference time (the loop logs a stats line every minute). Put an LED + 330 Ω on GPIO17 (pin 11) and GND (pin 9) in place of the relay and try Test from the dashboard.
 6. **Calibrate** `threshold`, `rms_floor`, `calm_s`, `min_hits` against a day of real use. Run with `-v` to see every window's score.
-7. **Relay**: swap the LED for an opto-isolated relay module that switches on 3.3 V logic. Same behaviour: on for the whole episode, 10 min safety limit.
+7. **Relay**: wire the opto-isolated relay module (3.3 V logic) to GPIO17 in place of the test LED. Same behaviour: on for the whole episode, 10 min safety limit.
 
 ## `app` Ansible role
 

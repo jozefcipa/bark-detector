@@ -1,8 +1,8 @@
 # Bark Detector
 
-A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises dog barks with Google's pretrained YAMNet sound classifier. Each bout of barking becomes an **episode** with a start, an end and a duration. While an episode lasts, a GPIO pin is on (an LED now, a relay later). Episodes are stored in SQLite, and a dashboard shows when the dog barked and for how long, with controls to stop the LED, enable quiet mode (automatic every night) and test the LED.
+A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises dog barks with Google's pretrained YAMNet sound classifier. Each bout of barking becomes an **episode** with a start, an end and a duration. While an episode lasts, a GPIO pin drives a relay. Episodes are stored in SQLite, and a dashboard shows when the dog barked and for how long, with controls to stop the relay, enable quiet mode (automatic every night) and test it.
 
-> **Status.** Working on a laptop: the whole detector (mic → YAMNet → episodes → LED + SQLite + dashboard API), tested against real recordings. Working on the Pi: provisioning (Ansible) and the audio device. Still to do: a working mic on the Pi, deploying the detector there as a systemd service (`app` role), calibration and the relay. See [NEXT_STEPS.md](NEXT_STEPS.md).
+> **Status.** Working on a laptop: the whole detector (mic → YAMNet → episodes → relay + SQLite + dashboard API), tested against real recordings. Working on the Pi: provisioning (Ansible) and the audio device. Still to do: a working mic on the Pi, deploying the detector there as a systemd service (`app` role), calibration and wiring the relay. See [NEXT_STEPS.md](NEXT_STEPS.md).
 
 ![End-to-end flow](docs/architecture.png)
 
@@ -114,38 +114,38 @@ Hits are noisy: a dog barks, pauses, barks again, and one window in a run of bar
 - **Fewer than `min_hits`** (2) when it closes → dropped as a probable false positive.
 - **Longer than `max_episode_s`** (10 min) → force-closed, so a relay driven by it can't stay on forever.
 
-Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. When it closes, `listen.py` saves it to SQLite together with two flags from `Alert` (was it quiet, was Stop LED pressed). After every window, `Alert` gets the latest score and whether an episode is open.
+Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. When it closes, `listen.py` saves it to SQLite together with two flags from `Alert` (was it quiet, was Stop relay pressed). After every window, `Alert` gets the latest score and whether an episode is open.
 
-Latency from bark to "episode start" and LED on is at most one hop plus inference: **under a second**.
+Latency from bark to "episode start" and relay on is at most one hop plus inference: **under a second**.
 
 ---
 
-## LED and alert
+## Relay and alert
 
 Two modules split the job:
 
-- **`alert.py`** (`Alert`) decides **when** the LED should be on: the rule below, the quiet schedule and override, Stop and Test, and the flags saved with each episode. It's thread-safe: the audio loop and web requests both call it.
-- **`led.py`** (`Led`) only drives the pin: `set(on)`. It knows nothing about barking or quiet hours.
+- **`alert.py`** (`Alert`) decides **when** the relay should be on: the rule below, the quiet schedule and override, Stop and Test, and the flags saved with each episode. It's thread-safe: the audio loop and web requests both call it.
+- **`relay.py`** (`Relay`) only drives the GPIO pin: `set(on)`. It knows nothing about barking or quiet hours.
 
 `Alert` applies one rule on every 0.5 s hop and immediately on every button press:
 
 ```
-led_on = test_active
+relay_on = test_active
       or (episode_active and not quiet and not stopped_this_episode)
 ```
 
 | Control | Behaviour |
 |---|---|
-| **Episode** | LED turns on at the first hit and **stays on for the whole episode**, until 3 s of calm (or the 10 min limit). |
-| **Stop LED** | Turns the LED off right away and keeps it off **for the rest of the current episode**. Detection and recording carry on; the next episode turns it on again. Ignored while the LED is off or a test is running. |
-| **Quiet mode** | While quiet, the LED never turns on. Detection and recording carry on; episodes are saved with `quiet = 1` and shown greyed out. |
+| **Episode** | Relay turns on at the first hit and **stays on for the whole episode**, until 3 s of calm (or the 10 min limit). |
+| **Stop relay** | Turns the relay off right away and keeps it off **for the rest of the current episode**. Detection and recording carry on; the next episode turns it on again. Ignored while the relay is off or a test is running. |
+| **Quiet mode** | While quiet, the relay never turns on. Detection and recording carry on; episodes are saved with `quiet = 1` and shown greyed out. |
 | **Nightly schedule** | Quiet between `quiet_from` and `quiet_to` (default 22:00–07:00, may cross midnight), in the Pi's local time. Set in the dashboard (Settings). |
 | **Manual quiet toggle** | Flips the current state **until the next schedule boundary**, like a thermostat override. Quiet on at 15:00 lasts until 22:00, where the schedule takes over (and stays quiet until 07:00). Quiet off at 23:00 lasts until 07:00. Toggling back to what the schedule says simply clears the override. |
-| **Test LED** | On for 3 s, then back to the rule. Works in quiet mode. Creates no episode. |
+| **Test relay** | On for 3 s, then back to the rule. Works in quiet mode. Creates no episode. |
 
-Each saved episode records whether quiet mode was on at any point and whether Stop LED was pressed, so the history answers "why was the LED off at 14:02?".
+Each saved episode records whether quiet mode was on at any point and whether Stop relay was pressed, so the history answers "why was the relay off at 14:02?".
 
-`Led` drives the pin with `gpiozero.OutputDevice` (BCM pin 17, active high by default), forced off at start-up. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), LED changes are only logged: `LED on` / `LED off`. `Alert` takes the clock and the `Led` as parameters, so the tests run whole nights in microseconds with a fake LED.
+`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 17, active high by default), forced off at start-up. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
 
 ---
 
@@ -153,7 +153,7 @@ Each saved episode records whether quiet mode was on at any point and whether St
 
 `store.py` keeps everything in one SQLite file (`data/barks.db` on a laptop, `/var/lib/bark-detector/barks.db` on the Pi), created on first start:
 
-- `episodes`: one row per closed episode: `start_ts`, `end_ts` (unix seconds, UTC), `duration_s`, `hits`, `peak_score`, `quiet`, `led_stopped`.
+- `episodes`: one row per closed episode: `start_ts`, `end_ts` (unix seconds, UTC), `duration_s`, `hits`, `peak_score`, `quiet`, `relay_stopped`.
 - `hits`: every hit window of a saved episode (`ts`, `score`, `episode_id`), for intensity inside an episode.
 - `settings`: quiet hours, set only in the dashboard (22:00–07:00 until first saved). They survive restarts and re-provisioning.
 
@@ -167,11 +167,11 @@ Writes happen only when an episode closes or settings change. Every call opens i
 
 | Endpoint | |
 |---|---|
-| `GET /api/state` | barking?, open episode's start, current bark score, LED on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
+| `GET /api/state` | barking?, open episode's start, current bark score, relay on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
 | `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
 | `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per local day: episode count and barking seconds (inclusive, default last 30 days, max 366) |
-| `POST /api/led/stop` | Stop LED for the current episode |
-| `POST /api/led/test` | LED on for 3 s |
+| `POST /api/relay/stop` | Stop relay for the current episode |
+| `POST /api/relay/test` | Relay on for 3 s |
 | `POST /api/quiet` | `{"on": true \| false}`: manual override until the next schedule boundary |
 | `PUT /api/settings` | `{"quiet_from": "22:00", "quiet_to": "07:00"}` (`HH:MM`; equal times turn the schedule off) |
 
@@ -183,7 +183,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 
 `just test` runs the dashboard tests, then:
 
-- `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length); the quiet schedule (overnight, exact boundaries, schedule off); `Alert` with a fake clock and a fake LED (stop, quiet, test expiry, manual override handing over to the schedule).
+- `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length); the quiet schedule (overnight, exact boundaries, schedule off); `Alert` with a fake clock and a fake relay (stop, quiet, test expiry, manual override handing over to the schedule).
 - `detector/tests/test_api.py`: the real HTTP server on a free port with a temporary database: every endpoint, validation, per-local-day stats, the app-shell fallback and path traversal.
 - `detector/tests/test_model.py`: real recordings in `detector/tests/fixtures/` through the model and tracker, exactly like the live loop. The barking clip must give **one episode**; speech, chainsaw, plane, birds and traffic must give **zero hits**. Skipped until `just detector-setup` has run.
 
@@ -203,7 +203,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 - **Raspberry Pi Zero 2 W** (4× Cortex-A53, 512 MB RAM) running Raspberry Pi OS Lite 64-bit (Trixie), 2.5 A power supply.
 - **Vention USB external sound card** (black metal, C-Media chip). USB Audio Class, so no driver: Linux's `snd-usb-audio` handles it. It has **two 3-pole jacks: pink = mic, green = headphones**. ALSA calls it `Device`. Connected through a micro-USB OTG adapter.
 - **Microphone:** anything with a **3-pole plug** goes straight into the pink jack. A **4-pole phone mic** (lavalier, EarPods) does not: in a 3-pole socket its mic contact touches ground and it records pure silence. It needs a headset splitter (one 4-pole socket → pink + green 3-pole plugs). A plain 4-to-3-pole reducer doesn't work either.
-- **LED:** GPIO17 → 330 Ω resistor → LED → GND. Later an opto-isolated relay module that switches on 3.3 V logic.
+- **Relay:** an opto-isolated relay module that switches on 3.3 V logic, IN on GPIO17 (physical pin 11). For bench testing, an LED with a 330 Ω resistor works in its place.
 
 ---
 
@@ -245,8 +245,8 @@ calm_s = 3.0
 min_hits = 2
 max_episode_s = 600
 
-[led]
-pin = 17                   # BCM numbering; without gpiozero (laptop) LED changes are only logged
+[relay]
+pin = 17                   # BCM numbering; without gpiozero (laptop) relay changes are only logged
 active_high = true
 
 [storage]
@@ -266,13 +266,13 @@ React + TypeScript + Vite in `dashboard/`. The detector serves the built version
 
 | Route | Shows |
 |---|---|
-| `/` Live | animated dog (barking / awake / asleep), status, LED on/off, bark probability meter, **Stop LED**, **Test LED**, **Quiet mode**, last-24 h timeline, recent episodes |
+| `/` Live | animated dog (barking / awake / asleep), status, relay on/off, bark probability meter, **Stop relay**, **Test relay**, **Quiet mode**, last-24 h timeline, recent episodes |
 | `/history`, `/history/:date` | the day's timeline; a month calendar shaded by number of episodes; that day's episode table |
 | `/settings` | quiet hours, appearance (system / light / dark), language |
 
 - **Libraries:** React Router, TanStack Query (polls `/api/state` every 2 s, episodes every 10 s), i18next (English and Slovak, with Slovak plurals), vite-plugin-pwa (installable, app shell works offline, never caches `/api`). No chart or UI library: the timeline, bars and the dog are plain HTML/SVG + CSS.
 - **The dog** (`src/Dog.tsx`) is one SVG with three CSS-driven moods. With reduced motion on, the poses stay and the animations stop.
-- **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the LED; indigo means quiet hours.
+- **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the relay; indigo means quiet hours.
 
 `just dev` (mock + UI), `just dev-pi` (UI against the real Pi), `just build` (→ `dashboard/dist`). To develop the UI against the real detector on your laptop: `just detect` in one terminal, `cd dashboard && npx vite` in another.
 
@@ -296,12 +296,12 @@ bark-detector/
 │   ├── models/                     # yamnet.tflite + class map (downloaded, gitignored)
 │   ├── bark_detector/
 │   │   ├── __main__.py             # CLI: listen (default) or classify
-│   │   ├── listen.py               # live loop: capture, window, gate, model, tracker -> LED + store
+│   │   ├── listen.py               # live loop: capture, window, gate, model, tracker -> relay + store
 │   │   ├── classify.py             # WAV file -> per-window scores and top classes
 │   │   ├── model.py                # YAMNet wrapper, bark classes by name, bark_score()
 │   │   ├── episodes.py             # episode state machine (no I/O)
-│   │   ├── alert.py                # when the LED is on: rule, quiet schedule + override, stop, test
-│   │   ├── led.py                  # GPIO pin only (gpiozero), log-only without it
+│   │   ├── alert.py                # when the relay is on: rule, quiet schedule + override, stop, test
+│   │   ├── relay.py                # relay GPIO pin only (gpiozero), log-only without it
 │   │   ├── store.py                # SQLite schema, reads, writes
 │   │   └── web.py                  # Flask: HTTP API + built dashboard
 │   └── tests/
@@ -323,5 +323,5 @@ bark-detector/
 - **Our own small implementation, borrowing ideas.** From three existing projects: overlapping windows, classes looked up by name and the episode model from [barkdog](https://gitlab.com/lbstephane/barkdog); the loudness gate from [pdlje82/bark_detector](https://github.com/pdlje82/bark_detector). [woofalytics](https://github.com/mdoulaty/woofalytics) needs PyTorch, which is too heavy for 512 MB. None of them has GPIO, a database or this dashboard.
 - **Python.** LiteRT, numpy, sounddevice and gpiozero are all first-class there; there's no good LiteRT runtime for Node.js on ARM.
 - **SQLite, not InfluxDB.** A busy day is ~50 episodes, InfluxDB idles at 100–200 MB RAM, and the main query ("episodes between A and B") is plain SQL. SQLite is in Python's standard library and costs nothing when idle.
-- **API in the same process as the detector.** The buttons drive the LED and the live view needs the current score; inside one process both are plain memory reads behind a lock, with no IPC. **Flask** over FastAPI: the detector is synchronous and runs the server on a thread, which is Flask's model; FastAPI would add uvicorn, an async event loop beside the blocking audio loop, and pydantic, for 7 small endpoints.
+- **API in the same process as the detector.** The buttons drive the relay and the live view needs the current score; inside one process both are plain memory reads behind a lock, with no IPC. **Flask** over FastAPI: the detector is synchronous and runs the server on a thread, which is Flask's model; FastAPI would add uvicorn, an async event loop beside the blocking audio loop, and pydantic, for 7 small endpoints.
 - **SD-card friendly.** No continuous audio recording, logs to a size-capped journald, database writes only when an episode closes or settings change.

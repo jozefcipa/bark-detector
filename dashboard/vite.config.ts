@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: 'Bark Detector',
         short_name: 'Barks',
-        description: 'When the dog barked, for how long, and LED controls',
+        description: 'When the dog barked, for how long, and relay controls',
         lang: 'en',
         start_url: '/',
         display: 'standalone',

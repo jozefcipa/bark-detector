@@ -17,8 +17,8 @@ calm_s = 3.0
 min_hits = 2
 max_episode_s = 600
 
-[led]
-pin = 17                   # BCM numbering; without gpiozero (laptop) LED changes are only logged
+[relay]
+pin = 17                   # BCM numbering; without gpiozero (laptop) relay changes are only logged
 active_high = true
 
 [storage]

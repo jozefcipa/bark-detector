@@ -7,8 +7,8 @@ export type State = {
   barking: boolean
   episode_start: number | null      // start of the ongoing episode
   score: number                     // latest bark score, 0..1
-  led_on: boolean
-  led_stopped: boolean              // Stop LED pressed during the ongoing episode
+  relay_on: boolean
+  relay_stopped: boolean              // Stop relay pressed during the ongoing episode
   test_active: boolean
   quiet: boolean
   quiet_reason: 'schedule' | 'manual' | null
@@ -25,7 +25,7 @@ export type Episode = {
   hits: number
   peak_score: number
   quiet: boolean
-  led_stopped: boolean
+  relay_stopped: boolean
 }
 
 export type EpisodesResponse = { from: number, to: number, episodes: Episode[] }
@@ -82,8 +82,8 @@ export function useControls() {
     client.invalidateQueries({ queryKey: ['episodes'] })
   }
   return {
-    stop: useMutation({ mutationFn: () => send<State>('POST', '/led/stop'), onSuccess }),
-    test: useMutation({ mutationFn: () => send<State>('POST', '/led/test'), onSuccess }),
+    stop: useMutation({ mutationFn: () => send<State>('POST', '/relay/stop'), onSuccess }),
+    test: useMutation({ mutationFn: () => send<State>('POST', '/relay/test'), onSuccess }),
     quiet: useMutation({ mutationFn: (on: boolean) => send<State>('POST', '/quiet', { on }), onSuccess }),
     settings: useMutation({ mutationFn: (s: Settings) => send<State>('PUT', '/settings', s), onSuccess }),
   }

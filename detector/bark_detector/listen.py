@@ -1,4 +1,4 @@
-"""Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker -> LED + SQLite.
+"""Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker -> relay + SQLite.
 The web API runs on its own thread and talks to the same Alert and Store."""
 import logging
 import time
@@ -9,7 +9,7 @@ import numpy as np
 
 from .episodes import Episode, EpisodeTracker
 from .alert import Alert
-from .led import Led
+from .relay import Relay
 from .model import HOP, SAMPLE_RATE, WINDOW, WINDOW_S, Yamnet, load_model
 from .store import Store
 from .web import serve
@@ -87,9 +87,9 @@ def listen(cfg: dict) -> None:
     stats = Stats()
 
     store = Store(cfg['storage']['db'])
-    lc = cfg['led']
+    rc = cfg['relay']
     s = store.settings()  # quiet hours are set in the dashboard
-    alert = Alert(Led(lc['pin'], lc['active_high']), s['quiet_from'], s['quiet_to'])
+    alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'])
     wc = cfg['web']
     serve(wc['host'], wc['port'], wc['static'], alert, store)
 

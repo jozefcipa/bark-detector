@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useLiveState, useRecentEpisodes, useControls, type Episode, type State } from '../api'
-import { EpisodeTable, LedChip, QueryError, Timeline } from '../components'
+import { EpisodeTable, RelayChip, QueryError, Timeline } from '../components'
 import { Dog, type DogMood } from '../Dog'
 import { fmtDuration, fmtPercent, fmtTime, fmtWhen, nowTs } from '../time'
 
@@ -10,8 +10,8 @@ function status(t: TFunction, s: State, last: Episode | undefined): [string, str
     return [t('live.testingTitle'), t('live.testingDetail')]
   }
   if (s.barking && s.episode_start !== null) {
-    const led = t(s.led_on ? 'live.ledOn' : s.quiet ? 'live.ledQuiet' : 'live.ledStopped')
-    return [t('live.barkingTitle'), `${t('live.startedAt', { time: fmtTime(s.episode_start) })} ${led}`]
+    const relay = t(s.relay_on ? 'live.relayOn' : s.quiet ? 'live.relayQuiet' : 'live.relayStopped')
+    return [t('live.barkingTitle'), `${t('live.startedAt', { time: fmtTime(s.episode_start) })} ${relay}`]
   }
   return [t('live.quietTitle'), last
     ? t('live.lastBark', { time: fmtWhen(last.end_ts), duration: fmtDuration(last.duration_s) })
@@ -44,7 +44,7 @@ export function LivePage() {
   // The ongoing episode isn't in the database yet, draw it from the live state
   const now = nowTs()
   const ongoing: Episode[] = s.barking && s.episode_start !== null
-    ? [{ id: -1, start_ts: s.episode_start, end_ts: now, duration_s: now - s.episode_start, hits: 0, peak_score: s.score, quiet: s.quiet, led_stopped: s.led_stopped }]
+    ? [{ id: -1, start_ts: s.episode_start, end_ts: now, duration_s: now - s.episode_start, hits: 0, peak_score: s.score, quiet: s.quiet, relay_stopped: s.relay_stopped }]
     : []
   const mood: DogMood = s.barking ? 'barking' : s.quiet ? 'sleeping' : 'idle'
   const [title, detail] = status(t, s, last)
@@ -58,7 +58,7 @@ export function LivePage() {
           <h1>{title}</h1>
           <p>{detail}</p>
           <div className='hero-meta'>
-            <LedChip on={s.led_on} />
+            <RelayChip on={s.relay_on} />
             <div className='score'>
               <span>{t('live.score')}</span>
               <div className='meter' role='meter' aria-label={t('live.score')} aria-valuemin={0} aria-valuemax={1} aria-valuenow={s.score}>
@@ -69,7 +69,7 @@ export function LivePage() {
           </div>
         </div>
         <div className='controls'>
-          <button className='btn primary' disabled={!s.led_on || s.test_active || controls.stop.isPending} onClick={() => controls.stop.mutate()}>
+          <button className='btn primary' disabled={!s.relay_on || s.test_active || controls.stop.isPending} onClick={() => controls.stop.mutate()}>
             {t('live.stop')}
           </button>
           <button className='btn' disabled={s.test_active || controls.test.isPending} onClick={() => controls.test.mutate()}>

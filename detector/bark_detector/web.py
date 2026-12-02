@@ -48,11 +48,11 @@ def create_app(static: str, alert: Alert, store: Store) -> Flask:
             return {'error': f'from <= to, at most {MAX_DAYS} days'}, 400
         return {'days': store.stats(first, last)}
 
-    @app.post('/api/led/stop')
+    @app.post('/api/relay/stop')
     def stop():
         return alert.stop()
 
-    @app.post('/api/led/test')
+    @app.post('/api/relay/test')
     def test():
         return alert.test()
 

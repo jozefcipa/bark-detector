@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS episodes (
   hits         INTEGER NOT NULL,
   peak_score   REAL NOT NULL,
   quiet        INTEGER NOT NULL,       -- 1 if quiet mode was on at any point
-  led_stopped  INTEGER NOT NULL        -- 1 if Stop LED was pressed during it
+  relay_stopped INTEGER NOT NULL       -- 1 if Stop relay was pressed during it
 );
 CREATE INDEX IF NOT EXISTS episodes_start ON episodes(start_ts);
 
@@ -56,12 +56,12 @@ class Store:
         finally:
             db.close()
 
-    def save_episode(self, ep: Episode, quiet: bool, led_stopped: bool) -> int:
+    def save_episode(self, ep: Episode, quiet: bool, relay_stopped: bool) -> int:
         with self._db() as db:
             cur = db.execute(
-                'INSERT INTO episodes (start_ts, end_ts, duration_s, hits, peak_score, quiet, led_stopped)'
+                'INSERT INTO episodes (start_ts, end_ts, duration_s, hits, peak_score, quiet, relay_stopped)'
                 ' VALUES (?, ?, ?, ?, ?, ?, ?)',
-                (ep.start, ep.end, ep.duration, len(ep.hits), ep.peak, quiet, led_stopped))
+                (ep.start, ep.end, ep.duration, len(ep.hits), ep.peak, quiet, relay_stopped))
             db.executemany('INSERT INTO hits (ts, score, episode_id) VALUES (?, ?, ?)',
                            [(ts, score, cur.lastrowid) for ts, score in ep.hits])
             return cur.lastrowid
@@ -71,7 +71,7 @@ class Store:
         with self._db() as db:
             rows = db.execute('SELECT * FROM episodes WHERE end_ts > ? AND start_ts < ? ORDER BY start_ts',
                               (start, end)).fetchall()
-        return [dict(r) | {'quiet': bool(r['quiet']), 'led_stopped': bool(r['led_stopped'])} for r in rows]
+        return [dict(r) | {'quiet': bool(r['quiet']), 'relay_stopped': bool(r['relay_stopped'])} for r in rows]
 
     def stats(self, first: date, last: date) -> list[dict]:
         """Per local day, first..last inclusive: episode count and total barking seconds (by start time)."""

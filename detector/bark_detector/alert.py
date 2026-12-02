@@ -1,20 +1,20 @@
-"""Decides when the LED should be on. One rule:
+"""Decides when the relay should be on. One rule:
 
-    led_on = test_active or (episode_active and not quiet and not stopped_this_episode)
+    relay_on = test_active or (episode_active and not quiet and not stopped_this_episode)
 
 quiet comes from the nightly schedule, or from a manual override that lasts until the next
 schedule boundary. Times are local (the Pi's system timezone); timestamps are unix seconds.
-Driving the pin is led.py's job.
+Driving the pin is relay.py's job.
 """
 import math
 import threading
 import time
 from datetime import datetime, timedelta
 
-from .led import Led
+from .relay import Relay
 
 DAY = timedelta(days=1)
-TEST_S = 3.0  # Test LED duration
+TEST_S = 3.0  # Test duration
 
 
 def parse_hm(hm: str) -> tuple[int, int]:
@@ -55,15 +55,15 @@ def boundaries(t: float, quiet_from: str, quiet_to: str) -> list[float]:
 class Alert:
     """Thread-safe: the audio loop calls update() every hop, web requests call the controls."""
 
-    def __init__(self, led: Led, quiet_from: str, quiet_to: str, clock=time.time):
+    def __init__(self, relay: Relay, quiet_from: str, quiet_to: str, clock=time.time):
         self.lock = threading.Lock()
-        self.led = led
+        self.relay = relay
         self.quiet_from, self.quiet_to = quiet_from, quiet_to
         self.clock = clock
         self.override: bool | None = None  # manual quiet state, until override_until
         self.override_until = 0.0
         self.episode_start: float | None = None
-        self.stopped = False  # Stop LED pressed during the current episode
+        self.stopped = False  # Stop pressed during the current episode
         self.ep_quiet = False  # quiet at any point during the current episode
         self.test_until = 0.0
         self.score = 0.0
@@ -86,7 +86,7 @@ class Alert:
         active = self.episode_start is not None
         if active and quiet:
             self.ep_quiet = True
-        self.led.set(t < self.test_until or (active and not quiet and not self.stopped))
+        self.relay.set(t < self.test_until or (active and not quiet and not self.stopped))
 
     def _state(self, t: float) -> dict:
         self._apply(t)
@@ -96,8 +96,8 @@ class Alert:
             'barking': active,
             'episode_start': self.episode_start,
             'score': self.score,
-            'led_on': self.led.on,
-            'led_stopped': active and self.stopped,
+            'relay_on': self.relay.on,
+            'relay_stopped': active and self.stopped,
             'test_active': t < self.test_until,
             'quiet': quiet,
             'quiet_reason': reason,
@@ -116,7 +116,7 @@ class Alert:
             self._apply(self.clock())
 
     def episode_flags(self) -> tuple[bool, bool]:
-        """(quiet, led_stopped) for the episode that is open or just closed. Read before the next update()."""
+        """(quiet, relay_stopped) for the episode that is open or just closed. Read before the next update()."""
         with self.lock:
             return self.ep_quiet, self.stopped
 
@@ -127,7 +127,7 @@ class Alert:
     def stop(self) -> dict:
         with self.lock:
             t = self.clock()
-            if self.led.on and t >= self.test_until:
+            if self.relay.on and t >= self.test_until:
                 self.stopped = True
             return self._state(t)
 

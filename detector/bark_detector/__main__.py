@@ -1,5 +1,5 @@
 """
-python -m bark_detector [-c config.toml] [-v]            listen live: LED, SQLite, dashboard + API
+python -m bark_detector [-c config.toml] [-v]            listen live: relay, SQLite, dashboard + API
 python -m bark_detector classify FILE.wav [-c config]    smoke test: scores for a 16 kHz mono WAV
 """
 import argparse

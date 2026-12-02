@@ -11,9 +11,9 @@
     "history": "História",
     "settings": "Nastavenia"
   },
-  "led": {
-    "on": "LED svieti",
-    "off": "LED nesvieti"
+  "relay": {
+    "on": "Relé zapnuté",
+    "off": "Relé vypnuté"
   },
   "dog": {
     "barking": "Pes šteká",
@@ -22,13 +22,13 @@
   },
   "live": {
     "connecting": "Pripájam sa k detektoru…",
-    "testingTitle": "Test LED",
+    "testingTitle": "Test relé",
     "testingDetail": "O pár sekúnd sa znova vypne.",
     "barkingTitle": "Pes šteká",
     "startedAt": "Začal o {{time}}.",
-    "ledOn": "LED svieti.",
-    "ledQuiet": "V tichom režime LED nesvieti.",
-    "ledStopped": "LED je vypnutá do konca štekania.",
+    "relayOn": "Relé je zapnuté.",
+    "relayQuiet": "V tichom režime je relé vypnuté.",
+    "relayStopped": "Relé je vypnuté do konca štekania.",
     "quietTitle": "Ticho",
     "lastBark": "Posledné štekanie skončilo o {{time}} a trvalo {{duration}}.",
     "noneRecent": "Za posledných 24 hodín žiadne štekanie.",
@@ -37,8 +37,8 @@
     "quietStarts": "Tichý režim začína o {{time}}.",
     "noQuietHours": "Tiché hodiny nie sú nastavené.",
     "score": "Pravdepodobnosť štekania",
-    "stop": "Vypnúť LED",
-    "test": "Otestovať LED",
+    "stop": "Vypnúť relé",
+    "test": "Otestovať relé",
     "quiet": "Tichý režim",
     "failed": "Nepodarilo sa: {{message}}",
     "last24": "Posledných 24 hodín"
@@ -55,10 +55,10 @@
     "started": "Začiatok",
     "duration": "Trvanie",
     "peak": "Najvyššia pravdepodobnosť",
-    "led": "LED",
-    "ledOn": "Svietila",
-    "ledStopped": "Vypnutá",
-    "ledQuiet": "Nesvietila, tichý režim"
+    "relay": "Relé",
+    "relayOn": "Zapnuté",
+    "relayStopped": "Vypnuté",
+    "relayQuiet": "Vypnuté, tichý režim"
   },
   "history": {
     "summary_one": "{{count}} epizóda štekania, spolu {{duration}}.",
@@ -90,7 +90,7 @@
     "title": "Nastavenia",
     "loading": "Načítavam nastavenia…",
     "quietHours": "Tiché hodiny",
-    "quietHint": "Každý deň v tomto čase LED nesvieti. Štekanie sa stále rozpoznáva a zaznamenáva. Ak nastavíte oba časy rovnako, rozvrh sa vypne.",
+    "quietHint": "Každý deň v tomto čase je relé vypnuté. Štekanie sa stále rozpoznáva a zaznamenáva. Ak nastavíte oba časy rovnako, rozvrh sa vypne.",
     "from": "Od",
     "to": "Do",
     "save": "Uložiť tiché hodiny",

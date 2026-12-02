@@ -77,7 +77,7 @@ class TestSchedule(unittest.TestCase):
         self.assertEqual(boundaries(at('23:00'), '22:00', '07:00')[0], at('07:00', 11))
 
 
-class FakeLed:
+class FakeRelay:
     on = False
 
     def set(self, on: bool) -> None:
@@ -87,61 +87,61 @@ class FakeLed:
 class TestAlert(unittest.TestCase):
     def setUp(self):
         self.clock = SimpleNamespace(t=at('12:00'))
-        self.led = FakeLed()
-        self.alert = Alert(self.led, '22:00', '07:00', clock=lambda: self.clock.t)
+        self.relay = FakeRelay()
+        self.alert = Alert(self.relay, '22:00', '07:00', clock=lambda: self.clock.t)
 
     def tick(self, seconds: float, episode_start: float | None) -> None:
         self.clock.t += seconds
         self.alert.update(0.9 if episode_start else 0.0, episode_start)
 
     def test_on_for_the_whole_episode(self):
-        self.assertFalse(self.led.on)
+        self.assertFalse(self.relay.on)
         self.tick(0, self.clock.t)
-        self.assertTrue(self.led.on)
+        self.assertTrue(self.relay.on)
         self.tick(0.5, self.alert.episode_start)
-        self.assertTrue(self.led.on)
+        self.assertTrue(self.relay.on)
         self.tick(0.5, None)
-        self.assertFalse(self.led.on)
+        self.assertFalse(self.relay.on)
 
     def test_stop_lasts_for_the_rest_of_the_episode(self):
         start = self.clock.t
         self.tick(0, start)
         s = self.alert.stop()
-        self.assertFalse(s['led_on'])
-        self.assertTrue(s['led_stopped'])
+        self.assertFalse(s['relay_on'])
+        self.assertTrue(s['relay_stopped'])
         self.tick(0.5, start)
-        self.assertFalse(self.led.on)
+        self.assertFalse(self.relay.on)
         self.assertEqual(self.alert.episode_flags(), (False, True))
         self.tick(5, None)
         self.tick(0.5, self.clock.t)  # next episode turns it on again
-        self.assertTrue(self.led.on)
+        self.assertTrue(self.relay.on)
         self.assertEqual(self.alert.episode_flags(), (False, False))
 
     def test_stop_ignored_when_off(self):
-        self.assertFalse(self.alert.stop()['led_stopped'])
+        self.assertFalse(self.alert.stop()['relay_stopped'])
 
-    def test_quiet_schedule_blocks_led_and_flags_episode(self):
+    def test_quiet_schedule_blocks_relay_and_flags_episode(self):
         self.clock.t = at('23:00')
         self.tick(0, self.clock.t)
         s = self.alert.state()
-        self.assertEqual((s['barking'], s['led_on'], s['quiet'], s['quiet_reason']), (True, False, True, 'schedule'))
+        self.assertEqual((s['barking'], s['relay_on'], s['quiet'], s['quiet_reason']), (True, False, True, 'schedule'))
         self.assertEqual(s['quiet_until'], at('07:00', 11))
         self.assertEqual(self.alert.episode_flags(), (True, False))
 
     def test_test_works_in_quiet_mode_then_expires(self):
         self.clock.t = at('23:00')
-        self.assertTrue(self.alert.test()['led_on'])
+        self.assertTrue(self.alert.test()['relay_on'])
         self.tick(2.9, None)
-        self.assertTrue(self.led.on)
+        self.assertTrue(self.relay.on)
         self.tick(0.2, None)
-        self.assertFalse(self.led.on)
+        self.assertFalse(self.relay.on)
 
     def test_manual_quiet_lasts_until_next_boundary(self):
         s = self.alert.set_quiet(True)  # 12:00, schedule says not quiet
         self.assertEqual((s['quiet'], s['quiet_reason']), (True, 'manual'))
         self.assertEqual(s['quiet_until'], at('07:00', 11))  # 22:00 hands over to the schedule, which stays quiet
         self.tick(0, self.clock.t)
-        self.assertFalse(self.led.on)
+        self.assertFalse(self.relay.on)
         self.clock.t = at('22:00')
         s = self.alert.state()
         self.assertEqual((s['quiet'], s['quiet_reason']), (True, 'schedule'))
@@ -151,7 +151,7 @@ class TestAlert(unittest.TestCase):
         s = self.alert.set_quiet(False)
         self.assertEqual((s['quiet'], s['quiet_reason']), (False, 'manual'))
         self.tick(0, self.clock.t)
-        self.assertTrue(self.led.on)
+        self.assertTrue(self.relay.on)
         self.clock.t = at('07:00', 11)  # schedule ends: override over, not quiet anyway
         self.assertEqual(self.alert.state()['quiet_reason'], None)
 

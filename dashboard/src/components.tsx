@@ -10,7 +10,7 @@ export function Layout() {
     <div className='app'>
       <header className='topbar'>
         <Link to='/' className='brand'>
-          <DogHead on={data?.led_on ?? false} />
+          <DogHead on={data?.relay_on ?? false} />
           {t('app.name')}
         </Link>
         <nav aria-label={t('nav.label')}>
@@ -26,7 +26,7 @@ export function Layout() {
   )
 }
 
-// The app icon's dog head; glows while the LED is on
+// The app icon's dog head; glows while the relay is on
 function DogHead({ on }: { on: boolean }) {
   return (
     <svg className={on ? 'brand-icon on' : 'brand-icon'} viewBox='141 24 96 96' aria-hidden='true'>
@@ -40,12 +40,12 @@ function DogHead({ on }: { on: boolean }) {
   )
 }
 
-export function LedChip({ on }: { on: boolean }) {
+export function RelayChip({ on }: { on: boolean }) {
   const { t } = useTranslation()
   return (
-    <span className={on ? 'led-chip on' : 'led-chip'}>
-      <span className={on ? 'led-dot on' : 'led-dot'} aria-hidden='true' />
-      {t(on ? 'led.on' : 'led.off')}
+    <span className={on ? 'relay-chip on' : 'relay-chip'}>
+      <span className={on ? 'relay-dot on' : 'relay-dot'} aria-hidden='true' />
+      {t(on ? 'relay.on' : 'relay.off')}
     </span>
   )
 }
@@ -92,7 +92,7 @@ export function Timeline({ from, to, episodes, quietFrom, quietTo }: TimelinePro
             <div
               key={e.id}
               tabIndex={0}
-              className={['tl-episode', e.quiet && 'is-quiet', e.led_stopped && 'is-stopped', side].filter(Boolean).join(' ')}
+              className={['tl-episode', e.quiet && 'is-quiet', e.relay_stopped && 'is-stopped', side].filter(Boolean).join(' ')}
               style={{ left: `${at}%`, width: width(e.start_ts, e.end_ts) }}
               aria-label={t('timeline.episode', { when: fmtWhen(e.start_ts), duration: fmtDuration(e.duration_s) })}
             >
@@ -123,7 +123,7 @@ export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTable
   if (episodes.length === 0) {
     return <p className='notice'>{empty}</p>
   }
-  const outcome = (e: Episode) => t(e.quiet ? 'table.ledQuiet' : e.led_stopped ? 'table.ledStopped' : 'table.ledOn')
+  const outcome = (e: Episode) => t(e.quiet ? 'table.relayQuiet' : e.relay_stopped ? 'table.relayStopped' : 'table.relayOn')
   return (
     <table className='episodes'>
       <thead>
@@ -131,7 +131,7 @@ export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTable
           <th scope='col'>{t('table.started')}</th>
           <th scope='col'>{t('table.duration')}</th>
           <th scope='col'>{t('table.peak')}</th>
-          <th scope='col'>{t('table.led')}</th>
+          <th scope='col'>{t('table.relay')}</th>
         </tr>
       </thead>
       <tbody>
@@ -140,7 +140,7 @@ export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTable
             <td>{timeOnly ? fmtTime(e.start_ts) : fmtWhen(e.start_ts)}</td>
             <td>{fmtDuration(e.duration_s)}</td>
             <td>{fmtPercent(e.peak_score)}</td>
-            <td className={e.quiet || e.led_stopped ? 'muted' : undefined}>{outcome(e)}</td>
+            <td className={e.quiet || e.relay_stopped ? 'muted' : undefined}>{outcome(e)}</td>
           </tr>
         ))}
       </tbody>
