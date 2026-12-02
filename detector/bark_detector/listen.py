@@ -1,4 +1,5 @@
-"""Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker."""
+"""Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker -> LED + SQLite.
+The web API runs on its own thread and talks to the same Led and Store."""
 import logging
 import time
 from collections.abc import Iterator
@@ -6,8 +7,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .episodes import EpisodeTracker
+from .episodes import Episode, EpisodeTracker
+from .led import Led, make_output
 from .model import HOP, SAMPLE_RATE, WINDOW, WINDOW_S, Yamnet, load_model
+from .store import Store
+from .web import serve
 
 log = logging.getLogger('bark_detector')
 STATS_EVERY_S = 60
@@ -58,7 +62,7 @@ def score_window(model: Yamnet, window: np.ndarray, rms_floor: float, stats: Sta
     return score
 
 
-def track(tracker: EpisodeTracker, ts: float, score: float, threshold: float) -> None:
+def track(tracker: EpisodeTracker, ts: float, score: float, threshold: float) -> Episode | None:
     """Feed one window to the tracker and log hits, kept episodes and dropped ones."""
     hit = score >= threshold
     was_barking = tracker.current is not None
@@ -69,6 +73,7 @@ def track(tracker: EpisodeTracker, ts: float, score: float, threshold: float) ->
         log.info('episode: %.1f s, %d hits, peak %.2f', ep.duration, len(ep.hits), ep.peak)
     elif was_barking and tracker.current is None:
         log.info('episode dropped: fewer than %d hits', tracker.min_hits)
+    return ep
 
 
 def listen(cfg: dict) -> None:
@@ -80,10 +85,20 @@ def listen(cfg: dict) -> None:
     tracker = EpisodeTracker(window_s=WINDOW_S, **cfg['episodes'])
     stats = Stats()
 
+    store = Store(cfg['storage']['db'])
+    lc = cfg['led']
+    s = store.settings()  # quiet hours are set in the dashboard
+    led = Led(s['quiet_from'], s['quiet_to'], make_output(lc['pin'], lc['active_high']))
+    wc = cfg['web']
+    serve(wc['host'], wc['port'], wc['static'], led, store)
+
     device = cfg['audio']['device'] or None
     with sd.InputStream(device=device, samplerate=SAMPLE_RATE, channels=1, dtype='float32', blocksize=HOP) as stream:
         log.info('listening on %s, threshold %.2f, rms floor %.3f', device or 'default input', threshold, rms_floor)
         for ts, window in sliding_windows(stream):
             score = score_window(model, window, rms_floor, stats)
-            track(tracker, ts, score, threshold)
+            if ep := track(tracker, ts, score, threshold):
+                # flags still describe the closed episode: led.update() below resets them on the next start
+                store.save_episode(ep, *led.episode_flags())
+            led.update(score, tracker.current.start if tracker.current else None)
             stats.maybe_report()

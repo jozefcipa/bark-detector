@@ -16,3 +16,15 @@ threads = 2
 calm_s = 3.0
 min_hits = 2
 max_episode_s = 600
+
+[led]
+pin = 17                   # BCM numbering; without gpiozero (laptop) LED changes are only logged
+active_high = true
+
+[storage]
+db = 'data/barks.db'
+
+[web]
+host = '127.0.0.1'         # on the Pi: '0.0.0.0'
+port = 8090                # same port as the mock, so `npx vite` in dashboard/ proxies to this
+static = '../dashboard/dist'

@@ -1,0 +1,99 @@
+"""SQLite storage. Every call opens its own short connection, so the audio thread and the
+web threads never share one; WAL mode lets reads run alongside writes."""
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from .episodes import Episode
+
+# Until quiet hours are first saved in the dashboard
+DEFAULT_SETTINGS = {'quiet_from': '22:00', 'quiet_to': '07:00'}
+
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS episodes (
+  id           INTEGER PRIMARY KEY,
+  start_ts     REAL NOT NULL,          -- unix seconds, UTC
+  end_ts       REAL NOT NULL,
+  duration_s   REAL NOT NULL,
+  hits         INTEGER NOT NULL,
+  peak_score   REAL NOT NULL,
+  quiet        INTEGER NOT NULL,       -- 1 if quiet mode was on at any point
+  led_stopped  INTEGER NOT NULL        -- 1 if Stop LED was pressed during it
+);
+CREATE INDEX IF NOT EXISTS episodes_start ON episodes(start_ts);
+
+CREATE TABLE IF NOT EXISTS hits (
+  ts          REAL NOT NULL,
+  score       REAL NOT NULL,
+  episode_id  INTEGER REFERENCES episodes(id)
+);
+CREATE INDEX IF NOT EXISTS hits_ts ON hits(ts);
+
+CREATE TABLE IF NOT EXISTS settings (  -- values edited in the dashboard
+  key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to
+  value  TEXT NOT NULL
+);
+'''
+
+
+class Store:
+    def __init__(self, path: str):
+        self.path = path
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        with self._db() as db:
+            db.execute('PRAGMA journal_mode=WAL')
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def _db(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.path, timeout=5)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:  # commits, or rolls back on error
+                yield db
+        finally:
+            db.close()
+
+    def save_episode(self, ep: Episode, quiet: bool, led_stopped: bool) -> int:
+        with self._db() as db:
+            cur = db.execute(
+                'INSERT INTO episodes (start_ts, end_ts, duration_s, hits, peak_score, quiet, led_stopped)'
+                ' VALUES (?, ?, ?, ?, ?, ?, ?)',
+                (ep.start, ep.end, ep.duration, len(ep.hits), ep.peak, quiet, led_stopped))
+            db.executemany('INSERT INTO hits (ts, score, episode_id) VALUES (?, ?, ?)',
+                           [(ts, score, cur.lastrowid) for ts, score in ep.hits])
+            return cur.lastrowid
+
+    def episodes(self, start: float, end: float) -> list[dict]:
+        """Episodes overlapping [start, end], oldest first."""
+        with self._db() as db:
+            rows = db.execute('SELECT * FROM episodes WHERE end_ts > ? AND start_ts < ? ORDER BY start_ts',
+                              (start, end)).fetchall()
+        return [dict(r) | {'quiet': bool(r['quiet']), 'led_stopped': bool(r['led_stopped'])} for r in rows]
+
+    def stats(self, first: date, last: date) -> list[dict]:
+        """Per local day, first..last inclusive: episode count and total barking seconds (by start time)."""
+        start = datetime(first.year, first.month, first.day).timestamp()
+        after = last + timedelta(days=1)
+        end = datetime(after.year, after.month, after.day).timestamp()
+        with self._db() as db:
+            rows = db.execute('SELECT start_ts, duration_s FROM episodes WHERE start_ts >= ? AND start_ts < ?',
+                              (start, end)).fetchall()
+        days = {first + timedelta(days=i): [0, 0.0] for i in range((last - first).days + 1)}
+        for r in rows:
+            d = days[datetime.fromtimestamp(r['start_ts']).date()]
+            d[0] += 1
+            d[1] += r['duration_s']
+        return [{'date': d.isoformat(), 'episodes': n, 'barking_s': s} for d, (n, s) in days.items()]
+
+    def settings(self) -> dict[str, str]:
+        """Dashboard settings, with defaults for anything not saved yet."""
+        with self._db() as db:
+            return DEFAULT_SETTINGS | {r['key']: r['value'] for r in db.execute('SELECT key, value FROM settings')}
+
+    def set_settings(self, values: dict[str, str]) -> None:
+        with self._db() as db:
+            db.executemany('INSERT INTO settings (key, value) VALUES (?, ?)'
+                           ' ON CONFLICT(key) DO UPDATE SET value = excluded.value', values.items())

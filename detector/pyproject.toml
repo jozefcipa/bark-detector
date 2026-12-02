@@ -6,6 +6,7 @@ dependencies = [
   'numpy',
   'sounddevice',
   'ai-edge-litert',
+  'flask',
 ]
 
 [tool.setuptools]

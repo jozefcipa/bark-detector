@@ -1,9 +1,11 @@
 """
-python -m bark_detector [-c config.toml] [-v]            listen live, log hits and episodes
+python -m bark_detector [-c config.toml] [-v]            listen live: LED, SQLite, dashboard + API
 python -m bark_detector classify FILE.wav [-c config]    smoke test: scores for a 16 kHz mono WAV
 """
 import argparse
 import logging
+import signal
+import sys
 import tomllib
 
 from .classify import classify
@@ -27,6 +29,8 @@ def main() -> None:
     if args.cmd == 'classify':
         classify(cfg, args.wav)
     else:
+        # systemd stops with SIGTERM: exit normally so gpiozero's cleanup releases the pin
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         try:
             listen(cfg)
         except KeyboardInterrupt:
