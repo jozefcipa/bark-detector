@@ -11,7 +11,7 @@ from flask import Flask, request, send_from_directory
 from werkzeug.security import safe_join
 from werkzeug.serving import BaseWSGIServer, make_server
 
-from .led import Led
+from .alert import Alert
 from .store import Store
 
 log = logging.getLogger('bark_detector')
@@ -20,7 +20,7 @@ MAX_DAYS = 366
 mimetypes.add_type('application/manifest+json', '.webmanifest')
 
 
-def create_app(static: str, led: Led, store: Store) -> Flask:
+def create_app(static: str, alert: Alert, store: Store) -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config['MAX_CONTENT_LENGTH'] = 4096
     static = os.path.abspath(static)
@@ -31,7 +31,7 @@ def create_app(static: str, led: Led, store: Store) -> Flask:
 
     @app.get('/api/state')
     def state():
-        return led.state()
+        return alert.state()
 
     @app.get('/api/episodes')
     def episodes():
@@ -50,18 +50,18 @@ def create_app(static: str, led: Led, store: Store) -> Flask:
 
     @app.post('/api/led/stop')
     def stop():
-        return led.stop()
+        return alert.stop()
 
     @app.post('/api/led/test')
     def test():
-        return led.test()
+        return alert.test()
 
     @app.post('/api/quiet')
     def quiet():
         on = (request.get_json(silent=True) or {}).get('on')
         if not isinstance(on, bool):
             return {'error': 'Body must be {"on": true | false}'}, 400
-        return led.set_quiet(on)
+        return alert.set_quiet(on)
 
     @app.put('/api/settings')
     def settings():
@@ -70,7 +70,7 @@ def create_app(static: str, led: Led, store: Store) -> Flask:
         if not (isinstance(qf, str) and isinstance(qt, str) and HM.match(qf) and HM.match(qt)):
             return {'error': 'quiet_from and quiet_to must be HH:MM'}, 400
         store.set_settings({'quiet_from': qf, 'quiet_to': qt})
-        return led.set_schedule(qf, qt)
+        return alert.set_schedule(qf, qt)
 
     @app.get('/', defaults={'path': ''})
     @app.get('/<path:path>')
@@ -86,13 +86,13 @@ def create_app(static: str, led: Led, store: Store) -> Flask:
     return app
 
 
-def serve(host: str, port: int, static: str, led: Led, store: Store) -> BaseWSGIServer:
+def serve(host: str, port: int, static: str, alert: Alert, store: Store) -> BaseWSGIServer:
     """Start the API + dashboard on a background thread."""
     if not os.path.isfile(os.path.join(static, 'index.html')):
         log.warning('no dashboard build in %s (run `just build`): serving the API only', static)
     logging.getLogger('werkzeug').setLevel(logging.WARNING)  # no access log line for every 2 s poll
     # ponytail: werkzeug's threaded server; fine for a few household clients, swap in waitress if that changes
-    server = make_server(host, port, create_app(static, led, store), threaded=True)
+    server = make_server(host, port, create_app(static, alert, store), threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True, name='web').start()
     log.info('dashboard on http://%s:%d', host, server.server_port)
     return server

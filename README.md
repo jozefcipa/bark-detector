@@ -114,15 +114,20 @@ Hits are noisy: a dog barks, pauses, barks again, and one window in a run of bar
 - **Fewer than `min_hits`** (2) when it closes → dropped as a probable false positive.
 - **Longer than `max_episode_s`** (10 min) → force-closed, so a relay driven by it can't stay on forever.
 
-Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. When it closes, `listen.py` saves it to SQLite together with two flags from the LED controller (was it quiet, was Stop LED pressed). After every window, the LED controller gets the latest score and whether an episode is open.
+Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. When it closes, `listen.py` saves it to SQLite together with two flags from `Alert` (was it quiet, was Stop LED pressed). After every window, `Alert` gets the latest score and whether an episode is open.
 
 Latency from bark to "episode start" and LED on is at most one hop plus inference: **under a second**.
 
 ---
 
-## LED controller
+## LED and alert
 
-`led.py` decides the pin with one rule, evaluated on every 0.5 s hop and immediately on every button press:
+Two modules split the job:
+
+- **`alert.py`** (`Alert`) decides **when** the LED should be on: the rule below, the quiet schedule and override, Stop and Test, and the flags saved with each episode. It's thread-safe: the audio loop and web requests both call it.
+- **`led.py`** (`Led`) only drives the pin: `set(on)`. It knows nothing about barking or quiet hours.
+
+`Alert` applies one rule on every 0.5 s hop and immediately on every button press:
 
 ```
 led_on = test_active
@@ -140,7 +145,7 @@ led_on = test_active
 
 Each saved episode records whether quiet mode was on at any point and whether Stop LED was pressed, so the history answers "why was the LED off at 14:02?".
 
-The pin is driven with `gpiozero.OutputDevice` (BCM pin 17, active high by default), forced off at start-up. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), LED changes are only logged: `LED on` / `LED off`. The controller takes the clock as a parameter, so the tests run whole nights in microseconds.
+`Led` drives the pin with `gpiozero.OutputDevice` (BCM pin 17, active high by default), forced off at start-up. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), LED changes are only logged: `LED on` / `LED off`. `Alert` takes the clock and the `Led` as parameters, so the tests run whole nights in microseconds with a fake LED.
 
 ---
 
@@ -158,7 +163,7 @@ Writes happen only when an episode closes or settings change. Every call opens i
 
 ## API
 
-`web.py` is a small Flask app, served by Werkzeug's threaded server on a thread of the detector process, so the buttons reach the LED controller directly in memory. It serves the built dashboard (`dashboard/dist`) and falls back to `index.html` for any other path, so client-side routes like `/history/2026-11-29` survive a reload (paths outside `dist` get the app shell too). The contract matches `dashboard/mock/server.ts`.
+`web.py` is a small Flask app, served by Werkzeug's threaded server on a thread of the detector process, so the buttons reach `Alert` directly in memory. It serves the built dashboard (`dashboard/dist`) and falls back to `index.html` for any other path, so client-side routes like `/history/2026-11-29` survive a reload (paths outside `dist` get the app shell too). The contract matches `dashboard/mock/server.ts`.
 
 | Endpoint | |
 |---|---|
@@ -178,7 +183,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 
 `just test` runs the dashboard tests, then:
 
-- `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length); the quiet schedule (overnight, exact boundaries, schedule off); the LED controller with a fake clock (stop, quiet, test expiry, manual override handing over to the schedule).
+- `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length); the quiet schedule (overnight, exact boundaries, schedule off); `Alert` with a fake clock and a fake LED (stop, quiet, test expiry, manual override handing over to the schedule).
 - `detector/tests/test_api.py`: the real HTTP server on a free port with a temporary database: every endpoint, validation, per-local-day stats, the app-shell fallback and path traversal.
 - `detector/tests/test_model.py`: real recordings in `detector/tests/fixtures/` through the model and tracker, exactly like the live loop. The barking clip must give **one episode**; speech, chainsaw, plane, birds and traffic must give **zero hits**. Skipped until `just detector-setup` has run.
 
@@ -295,11 +300,12 @@ bark-detector/
 │   │   ├── classify.py             # WAV file -> per-window scores and top classes
 │   │   ├── model.py                # YAMNet wrapper, bark classes by name, bark_score()
 │   │   ├── episodes.py             # episode state machine (no I/O)
-│   │   ├── led.py                  # led_on rule, quiet schedule + override, gpiozero output
+│   │   ├── alert.py                # when the LED is on: rule, quiet schedule + override, stop, test
+│   │   ├── led.py                  # GPIO pin only (gpiozero), log-only without it
 │   │   ├── store.py                # SQLite schema, reads, writes
 │   │   └── web.py                  # Flask: HTTP API + built dashboard
 │   └── tests/
-│       ├── test_logic.py           # episode tracker, quiet schedule, LED controller
+│       ├── test_logic.py           # episode tracker, quiet schedule, alert rule
 │       ├── test_api.py             # HTTP API + SQLite end to end
 │       ├── test_model.py           # fixtures end to end
 │       └── fixtures/               # dog-barking, speech, chainsaw, plane, birds, traffic (16 kHz WAV)

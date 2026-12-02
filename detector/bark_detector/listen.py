@@ -1,5 +1,5 @@
 """Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker -> LED + SQLite.
-The web API runs on its own thread and talks to the same Led and Store."""
+The web API runs on its own thread and talks to the same Alert and Store."""
 import logging
 import time
 from collections.abc import Iterator
@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .episodes import Episode, EpisodeTracker
-from .led import Led, make_output
+from .alert import Alert
+from .led import Led
 from .model import HOP, SAMPLE_RATE, WINDOW, WINDOW_S, Yamnet, load_model
 from .store import Store
 from .web import serve
@@ -88,9 +89,9 @@ def listen(cfg: dict) -> None:
     store = Store(cfg['storage']['db'])
     lc = cfg['led']
     s = store.settings()  # quiet hours are set in the dashboard
-    led = Led(s['quiet_from'], s['quiet_to'], make_output(lc['pin'], lc['active_high']))
+    alert = Alert(Led(lc['pin'], lc['active_high']), s['quiet_from'], s['quiet_to'])
     wc = cfg['web']
-    serve(wc['host'], wc['port'], wc['static'], led, store)
+    serve(wc['host'], wc['port'], wc['static'], alert, store)
 
     device = cfg['audio']['device'] or None
     with sd.InputStream(device=device, samplerate=SAMPLE_RATE, channels=1, dtype='float32', blocksize=HOP) as stream:
@@ -98,7 +99,7 @@ def listen(cfg: dict) -> None:
         for ts, window in sliding_windows(stream):
             score = score_window(model, window, rms_floor, stats)
             if ep := track(tracker, ts, score, threshold):
-                # flags still describe the closed episode: led.update() below resets them on the next start
-                store.save_episode(ep, *led.episode_flags())
-            led.update(score, tracker.current.start if tracker.current else None)
+                # flags still describe the closed episode: alert.update() below resets them on the next start
+                store.save_episode(ep, *alert.episode_flags())
+            alert.update(score, tracker.current.start if tracker.current else None)
             stats.maybe_report()

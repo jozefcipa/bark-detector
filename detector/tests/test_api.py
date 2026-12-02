@@ -7,8 +7,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from bark_detector.alert import Alert
 from bark_detector.episodes import Episode
-from bark_detector.led import Led
 from bark_detector.store import Store
 
 try:
@@ -16,6 +16,13 @@ try:
     ready = True
 except ImportError:  # Flask lives in detector/.venv
     ready = False
+
+
+class FakeLed:
+    on = False
+
+    def set(self, on: bool) -> None:
+        self.on = on
 
 
 @unittest.skipUnless(ready, 'run `just detector-setup` first')
@@ -27,8 +34,8 @@ class TestApi(unittest.TestCase):
         (root / 'dist').mkdir()
         (root / 'dist' / 'index.html').write_text('<!doctype html><title>app</title>')
         cls.store = Store(str(root / 'barks.db'))
-        cls.led = Led('22:00', '07:00')
-        cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.led, cls.store)
+        cls.alert = Alert(FakeLed(), '22:00', '07:00')
+        cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.alert, cls.store)
         cls.base = f'http://127.0.0.1:{cls.server.server_port}'
 
         # two episodes on 1 June (local), one on 3 June
@@ -93,7 +100,7 @@ class TestApi(unittest.TestCase):
 
     def test_quiet_validates_body(self):
         self.assertEqual(self.call('/api/quiet', 'POST', {'on': 'yes'})[0], 400)
-        status, s = self.call('/api/quiet', 'POST', {'on': not self.led.state()['quiet']})
+        status, s = self.call('/api/quiet', 'POST', {'on': not self.alert.state()['quiet']})
         self.assertEqual((status, s['quiet_reason']), (200, 'manual'))
         self.call('/api/quiet', 'POST', {'on': not s['quiet']})  # back to the schedule
 
