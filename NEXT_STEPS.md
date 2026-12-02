@@ -9,7 +9,7 @@ Temporary: the remaining plan, moved out of the README as things get built. Dele
 3. ~~Live detector, relay, SQLite, API~~ (done, working on a laptop).
 4. ~~`app` Ansible role + systemd~~ (done, not yet run on the Pi).
 5. **On the Pi:** `just deploy`, check PortAudio lists `bark_mic` (`python -m sounddevice`), then measure CPU, RAM and inference time (the loop logs a stats line every minute). Put an LED + 330 Ω on GPIO17 (pin 11) and GND (pin 9) in place of the relay and try Test from the dashboard.
-6. **Calibrate** `threshold`, `rms_floor`, `calm_s`, `min_hits` against a day of real use. Run with `-v` to see every window's score.
+6. **Calibrate** `threshold`, `rms_floor`, `calm_s`, `min_hits` against a day of real use. Set `detector_verbose: true` and `just deploy` to log every window's score; turn it off afterwards.
 7. **Relay**: wire the opto-isolated relay module (3.3 V logic) to GPIO17 in place of the test LED. Same behaviour: on for the whole episode, 10 min safety limit.
 
 ## Tailscale: open questions

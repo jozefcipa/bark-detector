@@ -145,7 +145,7 @@ Each saved episode records whether quiet mode was on and whether Stop relay was 
 | `audio` | the `bark_mic` ALSA device (48 → 16 kHz, shareable), mic gain, auto gain control off |
 | `app` | the detector as the `bark-detector` systemd service: starts on boot, restarts on failure, database in `/var/lib/bark-detector` |
 
-All settings live in `ansible/group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`). Change them there, then `just provision` / `just deploy`.
+All settings live in `ansible/group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`), and `detector_verbose` to log every window's score while calibrating. Change them there, then `just provision` / `just deploy`.
 
 The commands below reach the Pi by its Tailscale name, `bark-detector`; until it has joined the tailnet, use your SSH alias instead.
 

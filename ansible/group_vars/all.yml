@@ -21,5 +21,6 @@ detector_rms_floor: 0.01      # loudness gate; 0 disables it
 detector_calm_s: 3.0
 detector_min_hits: 2
 detector_max_episode_s: 600
+detector_verbose: false       # log rms and bark score for every window (calibration); noisy in journald
 relay_pin: 17                 # BCM
 relay_active_high: true
