@@ -1,0 +1,145 @@
+# CLAUDE.md
+
+Technical reference for working on this repo. The README covers what the project does, how detection works, hardware and day-to-day commands; read it first.
+
+## Working here
+
+- Commit directly on `main`.
+- `just test` runs dashboard and detector tests; `test_model.py` is skipped until `just detector-setup` has run.
+- Never hard-code YAMNet class indices: classes are looked up by name in the class map.
+- Model download URLs live only in `detector/models.txt` (read by `just detector-setup` and the `app` role).
+- `dashboard/mock/server.ts` is the API contract; keep it and `web.py` in sync.
+
+## Project layout
+
+```
+bark-detector/
+├── README.md, NEXT_STEPS.md, justfile
+├── CLAUDE.md
+├── docs/                           # architecture.svg/.png, pipeline.svg, windows.svg (README diagrams)
+├── ansible/
+│   ├── ansible.cfg, inventory.ini, site.yml
+│   ├── group_vars/all.yml          # timezone, journald cap, sound card, mic gain, detector tuning
+│   └── roles/
+│       ├── base/                   # upgrade, timezone, NTP, journald, Tailscale
+│       ├── audio/                  # asound.conf (bark_mic), mixer levels
+│       └── app/                    # venv, code, model, dashboard, config.toml, systemd unit
+├── detector/
+│   ├── pyproject.toml              # numpy, sounddevice, ai-edge-litert, flask (gpiozero comes from the Pi OS)
+│   ├── config.example.toml
+│   ├── models.txt                  # model download URLs (just detector-setup + the app role)
+│   ├── models/                     # yamnet.tflite + class map (downloaded, gitignored)
+│   ├── bark_detector/
+│   │   ├── __main__.py             # CLI: listen (default) or classify
+│   │   ├── listen.py               # live loop: capture, window, gate, model, tracker -> relay + store
+│   │   ├── classify.py             # WAV file -> per-window scores and top classes
+│   │   ├── model.py                # YAMNet wrapper, bark classes by name, bark_score()
+│   │   ├── episodes.py             # episode state machine (no I/O)
+│   │   ├── alert.py                # when the relay is on: rule, quiet schedule + override, stop, test
+│   │   ├── relay.py                # relay GPIO pin only (gpiozero), log-only without it
+│   │   ├── store.py                # SQLite schema, reads, writes
+│   │   └── web.py                  # Flask: HTTP API + built dashboard
+│   └── tests/
+│       ├── test_logic.py           # episode tracker, quiet schedule, alert rule
+│       ├── test_api.py             # HTTP API + SQLite end to end
+│       ├── test_model.py           # fixtures end to end
+│       └── fixtures/               # dog-barking, speech, chainsaw, plane, birds, traffic (16 kHz WAV)
+└── dashboard/
+    ├── mock/server.ts              # fake API for UI work without a mic
+    └── src/                        # main.tsx, api.ts, i18n.ts, theme.ts, time.ts, Dog.tsx,
+                                    # components.tsx, pages/, locales/, styles.css
+```
+
+## Alert and relay internals
+
+Two modules split the job:
+
+- **`alert.py`** (`Alert`) decides **when** the relay should be on: the rule below, the quiet schedule and override, Stop and Test, and the flags saved with each episode. It's thread-safe: the audio loop and web requests both call it.
+- **`relay.py`** (`Relay`) only drives the GPIO pin: `set(on)`. It knows nothing about barking or quiet hours.
+
+`Alert` applies one rule on every 0.5 s hop and immediately on every button press:
+
+```
+relay_on = test_active
+      or (episode_active and not quiet and not stopped_this_episode)
+```
+
+The controls (Stop, quiet schedule + manual override, Test) are described in the README.
+
+`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 17, active high by default), forced off at start-up. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
+
+## Storage
+
+`store.py` keeps everything in one SQLite file (`data/barks.db` on a laptop, `/var/lib/bark-detector/barks.db` on the Pi), created on first start:
+
+- `episodes`: one row per closed episode: `start_ts`, `end_ts` (unix seconds, UTC), `duration_s`, `hits`, `peak_score`, `quiet`, `relay_stopped`.
+- `hits`: every hit window of a saved episode (`ts`, `score`, `episode_id`), for intensity inside an episode.
+- `settings`: quiet hours, set only in the dashboard (22:00–07:00 until first saved). They survive restarts and re-provisioning.
+
+Writes happen only when an episode closes or settings change. Every call opens its own short connection, so the audio thread and the web threads never share one; WAL mode lets reads run while a write is in progress. Per-day stats group episodes by their start in local time. `scp bark-detector:/var/lib/bark-detector/barks.db .` copies the Pi's database for backup or a look with `sqlite3`.
+
+## API
+
+`web.py` is a small Flask app, served by Werkzeug's threaded server on a thread of the detector process, so the buttons reach `Alert` directly in memory. It serves the built dashboard (`dashboard/dist`) and falls back to `index.html` for any other path, so client-side routes like `/history/2026-11-29` survive a reload (paths outside `dist` get the app shell too). The contract matches `dashboard/mock/server.ts`.
+
+| Endpoint | |
+|---|---|
+| `GET /api/state` | barking?, open episode's start, current bark score, relay on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
+| `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
+| `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per local day: episode count and barking seconds (inclusive, default last 30 days, max 366) |
+| `POST /api/relay/stop` | Stop relay for the current episode |
+| `POST /api/relay/test` | Relay on for 3 s |
+| `POST /api/quiet` | `{"on": true \| false}`: manual override until the next schedule boundary |
+| `PUT /api/settings` | `{"quiet_from": "22:00", "quiet_to": "07:00"}` (`HH:MM`; equal times turn the schedule off) |
+
+Every control answers with the new state. Bad input gets a `400` with `{"error": ...}`. Actions are `POST`/`PUT` only, so link previews can't trigger them. There's no login: anyone who can reach the port can press the buttons, which is why the Pi will listen only on the LAN and Tailscale.
+
+## Tests
+
+`just test` runs the dashboard tests, then:
+
+- `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length); the quiet schedule (overnight, exact boundaries, schedule off); `Alert` with a fake clock and a fake relay (stop, quiet, test expiry, manual override handing over to the schedule).
+- `detector/tests/test_api.py`: the real HTTP server on a free port with a temporary database: every endpoint, validation, per-local-day stats, the app-shell fallback and path traversal.
+- `detector/tests/test_model.py`: real recordings in `detector/tests/fixtures/` through the model and tracker, exactly like the live loop. The barking clip must give **one episode**; speech, chainsaw, plane, birds and traffic must give **zero hits**. Skipped until `just detector-setup` has run.
+
+| Clip | Strongest YAMNet class | Bark score |
+|---|---|---|
+| dog-barking (12.6 s) | Animal 0.99 | **0.92**, 22 of 24 windows hit |
+| speech | Speech 1.00 | 0.00 |
+| chainsaw | Engine 0.67, Chainsaw 0.59 | 0.00 |
+| plane | Vehicle 0.85 | 0.00 |
+| birds | Bird 0.97, Animal 0.96 | 0.00 |
+| traffic | Traffic noise 0.89 | 0.00 |
+
+## Dashboard internals
+
+- **Libraries:** React Router, TanStack Query (polls `/api/state` every 2 s, episodes every 10 s), i18next (English and Slovak, with Slovak plurals), vite-plugin-pwa (installable, app shell works offline, never caches `/api`). No chart or UI library: the timeline, bars and the dog are plain HTML/SVG + CSS.
+- **The dog** (`src/Dog.tsx`) is one SVG with three CSS-driven moods. With reduced motion on, the poses stay and the animations stop.
+- **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the relay; indigo means quiet hours.
+
+## The `app` role
+
+`just deploy` builds the dashboard and runs only this role (`--tags app`):
+
+- a `bark-detector` system user in the `gpio` group (`/dev/gpiochip0`) and the `audio` group;
+- a venv in `/opt/bark-detector/venv` with `--system-site-packages`, so it uses the OS's `python3-gpiozero` and `python3-lgpio`;
+- `detector/` (`pyproject.toml` + `bark_detector/`) rsynced to `/opt/bark-detector/src` and installed editable, so a code change needs only a restart (`pip install` re-runs whenever the code changes, to pick up new dependencies);
+- YAMNet + class map downloaded once into `/opt/bark-detector/models`;
+- the locally built `dashboard/dist` rsynced to `/opt/bark-detector/dashboard` (no Node.js on the Pi);
+- `/etc/bark-detector/config.toml` rendered from `group_vars/all.yml`;
+- `bark-detector.service`: starts on boot, `Restart=on-failure`, logs to journald, database in `/var/lib/bark-detector` (`StateDirectory`, also the working directory, where lgpio writes its pipe files), rest of the filesystem read-only (`ProtectSystem=strict`).
+
+Code, model, config or unit changes restart the service; a dashboard-only change doesn't need one. Logs: `ssh bark-detector journalctl -u bark-detector -f`.
+
+## Configuration
+
+`detector/config.example.toml` is the local dev config (relative paths, default mic, API on `127.0.0.1:8090`, the mock's port, so `npx vite` in `dashboard/` proxies to the real detector). On the Pi, the `app` role renders `/etc/bark-detector/config.toml` with `device = 'bark_mic'`, absolute paths and `host = '0.0.0.0'`, `port = 8080`. The calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`, `max_episode_s`) and the relay pin come from `ansible/group_vars/all.yml`: change them there and `just deploy`.
+
+## Design decisions
+
+- **Pretrained YAMNet instead of training a model.** It already knows `Bark`, `Bow-wow` and `Yip` from millions of clips; the TFLite file is 4 MB and needs only the small LiteRT runtime. No training data to collect. If false positives become a problem, train a tiny classifier on its 1024-number embeddings using clips from this device.
+- **Our own small implementation, borrowing ideas.** From three existing projects: overlapping windows, classes looked up by name and the episode model from [barkdog](https://gitlab.com/lbstephane/barkdog); the loudness gate from [pdlje82/bark_detector](https://github.com/pdlje82/bark_detector). [woofalytics](https://github.com/mdoulaty/woofalytics) needs PyTorch, which is too heavy for 512 MB. None of them has GPIO, a database or this dashboard.
+- **Python.** LiteRT, numpy, sounddevice and gpiozero are all first-class there; there's no good LiteRT runtime for Node.js on ARM.
+- **SQLite, not InfluxDB.** A busy day is ~50 episodes, InfluxDB idles at 100–200 MB RAM, and the main query ("episodes between A and B") is plain SQL. SQLite is in Python's standard library and costs nothing when idle.
+- **API in the same process as the detector.** The buttons drive the relay and the live view needs the current score; inside one process both are plain memory reads behind a lock, with no IPC. **Flask** over FastAPI: the detector is synchronous and runs the server on a thread, which is Flask's model; FastAPI would add uvicorn, an async event loop beside the blocking audio loop, and pydantic, for 7 small endpoints.
+- **SD-card friendly.** No continuous audio recording, logs to a size-capped journald, database writes only when an episode closes or settings change.

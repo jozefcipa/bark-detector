@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="360" viewBox="0 0 1240 360" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .h { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .t { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .d { font-size: 15px; fill: #334155; }
+      .f { font-size: 14px; fill: #64748b; font-family: Menlo, Consolas, monospace; }
+      .edge { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .hw { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+      .audio { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; }
+      .ml { fill: #ede9fe; stroke: #7c3aed; stroke-width: 2; }
+      .out { fill: #dcfce7; stroke: #16a34a; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="360" fill="#ffffff"/>
+  <text class="h" x="40" y="40">Overlapping windows</text>
+  <rect x="420.0" y="78" width="80.0" height="150" fill="#fbbf24" fill-opacity="0.35" stroke="#d97706" stroke-dasharray="5 4"/>
+  <text class="t" x="460.0" y="70" text-anchor="middle" fill="#b45309">bark</text>
+  <rect class="audio" x="80.0" y="90" width="390.0" height="34" rx="8" fill-opacity="0.85"/>
+  <text class="d" x="94.0" y="112">window 1 · 0.000–0.975 s</text>
+  <rect class="audio" x="280.0" y="135" width="390.0" height="34" rx="8" fill-opacity="0.85"/>
+  <text class="d" x="294.0" y="157">window 2 · 0.500–1.475 s</text>
+  <rect class="audio" x="480.0" y="180" width="390.0" height="34" rx="8" fill-opacity="0.85"/>
+  <text class="d" x="494.0" y="202">window 3 · 1.000–1.975 s</text>
+  <path d="M80 250 H280.0" stroke="#334155" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text class="d" x="180.0" y="244" text-anchor="middle">hop 0.5 s</text>
+  <path d="M80 290 H890.0" stroke="#334155" stroke-width="2"/>
+  <path d="M80.0 284 V296" stroke="#334155" stroke-width="2"/>
+  <text class="d" x="80.0" y="316" text-anchor="middle">0.0</text>
+  <path d="M280.0 284 V296" stroke="#334155" stroke-width="2"/>
+  <text class="d" x="280.0" y="316" text-anchor="middle">0.5</text>
+  <path d="M480.0 284 V296" stroke="#334155" stroke-width="2"/>
+  <text class="d" x="480.0" y="316" text-anchor="middle">1.0</text>
+  <path d="M680.0 284 V296" stroke="#334155" stroke-width="2"/>
+  <text class="d" x="680.0" y="316" text-anchor="middle">1.5</text>
+  <path d="M880.0 284 V296" stroke="#334155" stroke-width="2"/>
+  <text class="d" x="880.0" y="316" text-anchor="middle">2.0</text>
+  <text class="d" x="900.0" y="295">time (s)</text>
+  <text class="d" x="940" y="100">window: 0.975 s = 15 600 samples</text>
+  <text class="d" x="940" y="124">hop: 0.5 s = 8000 samples</text>
+  <text class="d" x="940" y="148">overlap: ~49 %</text>
+  <text class="d" x="940" y="196">The bark straddles the end</text>
+  <text class="d" x="940" y="220">of window 1 but sits fully</text>
+  <text class="d" x="940" y="244">inside window 2.</text>
+</svg>

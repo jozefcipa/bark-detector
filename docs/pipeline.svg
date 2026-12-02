@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .h { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .t { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .d { font-size: 15px; fill: #334155; }
+      .f { font-size: 14px; fill: #64748b; font-family: Menlo, Consolas, monospace; }
+      .edge { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .hw { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+      .audio { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; }
+      .ml { fill: #ede9fe; stroke: #7c3aed; stroke-width: 2; }
+      .out { fill: #dcfce7; stroke: #16a34a; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect width="1080" height="400" fill="#ffffff"/>
+  <text class="h" x="40" y="45">From sound to episode</text>
+  <rect class="hw" x="40" y="80" width="210" height="100" rx="12"/>
+  <text class="t" x="145.0" y="118" text-anchor="middle">Microphone</text>
+  <text class="d" x="145.0" y="142" text-anchor="middle">USB sound card, 48 kHz</text>
+  <path class="edge" d="M250 130.0 H298"/>
+  <rect class="audio" x="300" y="80" width="210" height="100" rx="12"/>
+  <text class="t" x="405.0" y="118" text-anchor="middle">ALSA bark_mic</text>
+  <text class="d" x="405.0" y="142" text-anchor="middle">resamples 48 → 16 kHz</text>
+  <text class="f" x="405.0" y="165" text-anchor="middle">asound.conf</text>
+  <path class="edge" d="M510 130.0 H558"/>
+  <rect class="audio" x="560" y="80" width="210" height="100" rx="12"/>
+  <text class="t" x="665.0" y="118" text-anchor="middle">sounddevice</text>
+  <text class="d" x="665.0" y="142" text-anchor="middle">reads 0.5 s blocks</text>
+  <text class="f" x="665.0" y="165" text-anchor="middle">listen.py</text>
+  <path class="edge" d="M770 130.0 H818"/>
+  <rect class="audio" x="820" y="80" width="210" height="100" rx="12"/>
+  <text class="t" x="925.0" y="118" text-anchor="middle">Sliding window</text>
+  <text class="d" x="925.0" y="142" text-anchor="middle">0.975 s, slides by 0.5 s</text>
+  <text class="f" x="925.0" y="165" text-anchor="middle">listen.py</text>
+  <rect class="audio" x="40" y="260" width="210" height="100" rx="12"/>
+  <text class="t" x="145.0" y="298" text-anchor="middle">Loudness gate</text>
+  <text class="d" x="145.0" y="322" text-anchor="middle">skips silence</text>
+  <text class="f" x="145.0" y="345" text-anchor="middle">listen.py</text>
+  <path class="edge" d="M250 310.0 H298"/>
+  <rect class="ml" x="300" y="260" width="210" height="100" rx="12"/>
+  <text class="t" x="405.0" y="298" text-anchor="middle">YAMNet</text>
+  <text class="d" x="405.0" y="322" text-anchor="middle">521 class scores</text>
+  <text class="f" x="405.0" y="345" text-anchor="middle">model.py</text>
+  <path class="edge" d="M510 310.0 H558"/>
+  <rect class="ml" x="560" y="260" width="210" height="100" rx="12"/>
+  <text class="t" x="665.0" y="298" text-anchor="middle">Bark score</text>
+  <text class="d" x="665.0" y="322" text-anchor="middle">max of 3 bark classes</text>
+  <text class="f" x="665.0" y="345" text-anchor="middle">model.py</text>
+  <path class="edge" d="M770 310.0 H818"/>
+  <rect class="out" x="820" y="260" width="210" height="100" rx="12"/>
+  <text class="t" x="925.0" y="298" text-anchor="middle">Episode tracker</text>
+  <text class="d" x="925.0" y="322" text-anchor="middle">start / extend / close</text>
+  <text class="f" x="925.0" y="345" text-anchor="middle">episodes.py</text>
+  <path class="edge" d="M925.0 180 V220 H145.0 V258"/>
+</svg>
