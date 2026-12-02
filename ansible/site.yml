@@ -4,3 +4,4 @@
   roles:
     - { role: base, tags: base }
     - { role: audio, tags: audio }
+    - { role: app, tags: app }

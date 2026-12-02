@@ -1,6 +1,6 @@
 # {{ ansible_managed }}
 # bark_mic: 16 kHz mono for YAMNet. plug resamples, dsnoop lets several readers
-# (detector + `just record`) share the card, which is referenced by name, not number.
+# (detector + arecord) share the card, which is referenced by name, not number.
 
 defaults.pcm.rate_converter "speexrate_medium"
 

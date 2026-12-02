@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Bark detector
+# alsa-restore loads the saved mic gain; a missing card is covered by Restart=on-failure
+After=alsa-restore.service
+
+[Service]
+User=bark-detector
+# creates /var/lib/bark-detector owned by the service user; also the cwd, where lgpio writes its pipe files
+StateDirectory=bark-detector
+WorkingDirectory=/var/lib/bark-detector
+ExecStart={{ app_dir }}/venv/bin/python -m bark_detector -c /etc/bark-detector/config.toml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

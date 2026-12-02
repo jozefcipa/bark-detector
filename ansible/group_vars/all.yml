@@ -8,7 +8,18 @@ audio_card: Device
 audio_card_rate: 48000
 
 # Mic capture gain, 0-35 on the Vention/C-Media card. This file is the source of truth:
-# try levels with `just mixer`, then put the value here (provision re-applies it).
+# try levels with `ssh -t bark-detector alsamixer`, then put the value here (provision re-applies it).
 mic_capture_volume: 20
 # The card's AGC pumps the level up in silence and squashes barks; keep it off for steady scores.
 mic_agc: false
+
+# --- detector (app role); calibrate against real use, then `just deploy` ---
+app_dir: /opt/bark-detector
+web_port: 8080
+detector_threshold: 0.5
+detector_rms_floor: 0.01      # loudness gate; 0 disables it
+detector_calm_s: 3.0
+detector_min_hits: 2
+detector_max_episode_s: 600
+relay_pin: 17                 # BCM
+relay_active_high: true

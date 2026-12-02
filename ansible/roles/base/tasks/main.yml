@@ -47,7 +47,7 @@
     mode: '0644'
   register: tailscale_repo
 
-# Joining the tailnet is manual: `just tailscale-connect`.
+# Joining the tailnet is manual: `sudo tailscale up` on the Pi.
 - name: Install Tailscale
   ansible.builtin.apt:
     name: tailscale

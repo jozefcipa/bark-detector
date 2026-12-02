@@ -1,0 +1,84 @@
+# python3-gpiozero/lgpio ship with Pi OS; listed so the venv's --system-site-packages finds them
+- name: Install app packages
+  ansible.builtin.apt:
+    name: [python3-venv, python3-gpiozero, python3-lgpio, rsync]
+
+# /dev/gpiochip0 is group gpio; the sound card is group audio
+- name: Create the service user
+  ansible.builtin.user:
+    name: bark-detector
+    system: true
+    groups: [gpio, audio]
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create app directories
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: directory
+    mode: '0755'
+  loop: ['{{ app_dir }}/models', /etc/bark-detector]
+
+- name: Create the venv
+  ansible.builtin.command: python3 -m venv --system-site-packages {{ app_dir }}/venv
+  args:
+    creates: '{{ app_dir }}/venv/bin/python'
+  register: venv
+
+- name: Sync detector code
+  ansible.posix.synchronize:
+    src: '{{ playbook_dir }}/../detector/'
+    dest: '{{ app_dir }}/src/'
+    delete: true
+    rsync_opts: ['--exclude=__pycache__', '--include=/pyproject.toml', '--include=/bark_detector/***', '--exclude=*']
+  register: src
+  notify: restart bark-detector
+
+# editable: code changes only need a restart; this re-run picks up new dependencies
+- name: Install the detector into the venv
+  ansible.builtin.command: '{{ app_dir }}/venv/bin/pip install -q -e {{ app_dir }}/src'
+  when: src is changed or venv is changed
+
+# detector/models.txt: one `name url` per line, shared with `just detector-setup`
+- name: Download YAMNet and its class map
+  ansible.builtin.get_url:
+    url: '{{ item.split()[1] }}'
+    dest: '{{ app_dir }}/models/{{ item.split()[0] }}'
+    mode: '0644'
+  loop: "{{ lookup('file', playbook_dir ~ '/../detector/models.txt').splitlines() }}"
+  notify: restart bark-detector
+
+# built locally (no Node.js on the Pi): `just provision` and `just deploy` run `just build` first
+- name: Check the dashboard is built
+  ansible.builtin.assert:
+    that: (playbook_dir ~ '/../dashboard/dist/index.html') is file
+    fail_msg: 'dashboard/dist is missing: run `just build` (or use `just provision` / `just deploy`, which build first)'
+    quiet: true
+
+# served per request, so no restart
+- name: Sync the built dashboard
+  ansible.posix.synchronize:
+    src: '{{ playbook_dir }}/../dashboard/dist/'
+    dest: '{{ app_dir }}/dashboard/'
+    delete: true
+
+- name: Render the detector config
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: /etc/bark-detector/config.toml
+    mode: '0644'
+  notify: restart bark-detector
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: bark-detector.service.j2
+    dest: /etc/systemd/system/bark-detector.service
+    mode: '0644'
+  notify: restart bark-detector
+
+- name: Enable and start the detector
+  ansible.builtin.systemd_service:
+    name: bark-detector
+    enabled: true
+    state: started
+    daemon_reload: true

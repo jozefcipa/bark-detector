@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+# Tune the values in ansible/group_vars/all.yml, then `just deploy`.
+
+[audio]
+device = 'bark_mic'
+rms_floor = {{ detector_rms_floor }}
+
+[model]
+path = '{{ app_dir }}/models/yamnet.tflite'
+class_map = '{{ app_dir }}/models/yamnet_class_map.csv'
+bark_classes = ['Bark', 'Bow-wow', 'Yip']
+threshold = {{ detector_threshold }}
+threads = 2
+
+[episodes]
+calm_s = {{ detector_calm_s }}
+min_hits = {{ detector_min_hits }}
+max_episode_s = {{ detector_max_episode_s }}
+
+[relay]
+pin = {{ relay_pin }}
+active_high = {{ relay_active_high | lower }}
+
+[storage]
+db = '/var/lib/bark-detector/barks.db'
+
+[web]
+host = '0.0.0.0'
+port = {{ web_port }}
+static = '{{ app_dir }}/dashboard'

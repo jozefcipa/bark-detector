@@ -2,7 +2,7 @@
 
 A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises dog barks with Google's pretrained YAMNet sound classifier. Each bout of barking becomes an **episode** with a start, an end and a duration. While an episode lasts, a GPIO pin drives a relay. Episodes are stored in SQLite, and a dashboard shows when the dog barked and for how long, with controls to stop the relay, enable quiet mode (automatic every night) and test it.
 
-> **Status.** Working on a laptop: the whole detector (mic → YAMNet → episodes → relay + SQLite + dashboard API), tested against real recordings. Working on the Pi: provisioning (Ansible) and the audio device. Still to do: a working mic on the Pi, deploying the detector there as a systemd service (`app` role), calibration and wiring the relay. See [NEXT_STEPS.md](NEXT_STEPS.md).
+> **Status.** Working on a laptop: the whole detector (mic → YAMNet → episodes → relay + SQLite + dashboard API), tested against real recordings. Working on the Pi: provisioning (Ansible), the audio device and the `app` role that deploys the detector as a systemd service (not yet run on the Pi). Still to do: a working mic on the Pi, calibration and wiring the relay. See [NEXT_STEPS.md](NEXT_STEPS.md).
 
 ![End-to-end flow](docs/architecture.png)
 
@@ -215,18 +215,33 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 |---|---|
 | `base` | apt upgrade; timezone (`Europe/Prague`) and NTP (the Pi has no clock battery); caps journald at 50 MB; installs Tailscale from its apt repo (joining stays manual) |
 | `audio` | installs `alsa-utils`, `libportaudio2`, `libasound2-plugins`; writes `/etc/asound.conf` with `bark_mic`; sets mic capture gain and turns the card's auto gain control off; saves mixer levels with `alsactl store` (restored on boot) |
+| `app` | the detector as the `bark-detector` systemd service (below) |
 
 Settings live in `ansible/group_vars/all.yml`. **Mic gain** (`mic_capture_volume`, 0–35) is set there: try levels with `just mixer` and `just record`, then write the value into the file so the next provision keeps it. Auto gain control is off because it boosts the noise floor in silence and squashes loud barks, which makes scores unsteady.
 
 **Tailscale** (one-time): `just tailscale-connect` prints a login URL to approve the Pi. `just tailscale-serve` publishes port 8080 at `https://bark-detector.<tailnet>.ts.net`, which the dashboard needs to be installable as an app (browsers only install PWAs over HTTPS).
 
-Other Pi recipes: `just ssh`, `just record [seconds]`, `just mixer`, `just mixer-save`. `just status`, `just logs`, `just restart`, `just deploy` and `just db-pull` are for the detector service, which needs the `app` role (NEXT_STEPS) before it runs on the Pi.
+Other Pi recipes: `just ssh`, `just record [seconds]`, `just mixer`, `just mixer-save`.
+
+### The detector service (`app` role)
+
+`just deploy` builds the dashboard and runs only this role (`--tags app`):
+
+- a `bark-detector` system user in the `gpio` group (`/dev/gpiochip0`) and the `audio` group;
+- a venv in `/opt/bark-detector/venv` with `--system-site-packages`, so it uses the OS's `python3-gpiozero` and `python3-lgpio`;
+- `detector/` (`pyproject.toml` + `bark_detector/`) rsynced to `/opt/bark-detector/src` and installed editable, so a code change needs only a restart (`pip install` re-runs whenever the code changes, to pick up new dependencies);
+- YAMNet + class map downloaded once into `/opt/bark-detector/models`;
+- the locally built `dashboard/dist` rsynced to `/opt/bark-detector/dashboard` (no Node.js on the Pi);
+- `/etc/bark-detector/config.toml` rendered from `group_vars/all.yml`;
+- `bark-detector.service`: starts on boot, `Restart=on-failure`, logs to journald, database in `/var/lib/bark-detector` (`StateDirectory`, also the working directory, where lgpio writes its pipe files), rest of the filesystem read-only (`ProtectSystem=strict`).
+
+Code, model, config or unit changes restart the service; a dashboard-only change doesn't need one. `just status`, `just logs`, `just restart` and `just db-pull` work on the running service.
 
 ---
 
 ## Configuration
 
-`detector/config.example.toml` is the local dev config (relative paths, default mic, API on `127.0.0.1:8090`, the mock's port, so `npx vite` in `dashboard/` proxies to the real detector). On the Pi, Ansible will render `/etc/bark-detector/config.toml` with `device = 'bark_mic'`, absolute paths and `host = '0.0.0.0'`, `port = 8080`.
+`detector/config.example.toml` is the local dev config (relative paths, default mic, API on `127.0.0.1:8090`, the mock's port, so `npx vite` in `dashboard/` proxies to the real detector). On the Pi, the `app` role renders `/etc/bark-detector/config.toml` with `device = 'bark_mic'`, absolute paths and `host = '0.0.0.0'`, `port = 8080`. The calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`, `max_episode_s`) and the relay pin come from `ansible/group_vars/all.yml`: change them there and `just deploy`.
 
 ```toml
 [audio]
@@ -286,13 +301,15 @@ bark-detector/
 ├── docs/architecture.svg/.png
 ├── ansible/
 │   ├── ansible.cfg, inventory.ini, site.yml
-│   ├── group_vars/all.yml          # timezone, journald cap, sound card name, mic gain
+│   ├── group_vars/all.yml          # timezone, journald cap, sound card, mic gain, detector tuning
 │   └── roles/
 │       ├── base/                   # upgrade, timezone, NTP, journald, Tailscale
-│       └── audio/                  # asound.conf (bark_mic), mixer levels
+│       ├── audio/                  # asound.conf (bark_mic), mixer levels
+│       └── app/                    # venv, code, model, dashboard, config.toml, systemd unit
 ├── detector/
 │   ├── pyproject.toml              # numpy, sounddevice, ai-edge-litert, flask (gpiozero comes from the Pi OS)
 │   ├── config.example.toml
+│   ├── models.txt                  # model download URLs (just detector-setup + the app role)
 │   ├── models/                     # yamnet.tflite + class map (downloaded, gitignored)
 │   ├── bark_detector/
 │   │   ├── __main__.py             # CLI: listen (default) or classify
