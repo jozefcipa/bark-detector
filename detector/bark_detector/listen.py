@@ -97,7 +97,7 @@ def listen(cfg: dict) -> None:
     store = Store(cfg['storage']['db'])
     rc = cfg['relay']
     s = store.settings()  # quiet hours are set in the dashboard
-    alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'])
+    alert = Alert(Relay(rc['pin'], rc['active_high'], rc['heartbeat_s']), s['quiet_from'], s['quiet_to'])
     wc = cfg['web']
     serve(wc['host'], wc['port'], wc['static'], alert, store)
 

@@ -9,7 +9,7 @@ Temporary: the remaining plan, moved out of the README as things get built. Dele
    - the dashboard at `http://192.168.0.51:8080` (or `http://bark:8080`): press Test, the LED on GPIO14 (pin 8, GND pin 6) lights for 3 s;
    - **N1**: RAM and CPU in `systemctl status`, inference time in the log's `stats` lines.
 2. **Calibrate** `threshold`, `rms_floor`, `calm_s`, `min_hits` against a few days of real use: see `TESTING_PHASE.md`. The lavalier is the weak spot (a phone at 50 cm reached only 0.41 at max gain): if real barks stay under the threshold, move the mic closer to where the dog barks or get an omnidirectional USB mic. Afterwards `detector_verbose: false` + `just deploy`.
-3. **Relay**: wire the opto-isolated relay module (3.3 V logic) to GPIO14 in place of the test LED and check with Test whether it's active high; if not, `relay_active_high: false`. Same behaviour: on for the whole episode, 10 min safety limit.
+3. **Relay**: wire the opto-isolated relay module (3.3 V logic) to GPIO14 in place of the test LED and set `relay_heartbeat_s: 0` first (or the relay clicks every 30 s), then check with Test whether it's active high; if not, `relay_active_high: false`. Same behaviour: on for the whole episode, 10 min safety limit.
 4. **Remote access** at `https://bark.cipa.haus` as an installable PWA, for selected people only (below). Access codes first, then the route.
 5. **Cleanup**: docs still say `ssh bark-detector`, which doesn't resolve here (use `rpi@bark` or add the alias); reserve the Pi's address in the router's DHCP; delete `TESTING_PHASE.md` and this file.
 

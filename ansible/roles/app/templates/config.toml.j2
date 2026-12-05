@@ -20,6 +20,7 @@ max_episode_s = {{ detector_max_episode_s }}
 [relay]
 pin = {{ relay_pin }}
 active_high = {{ relay_active_high | lower }}
+heartbeat_s = {{ relay_heartbeat_s }}
 
 [storage]
 db = '/var/lib/bark-detector/barks.db'

@@ -66,7 +66,7 @@ relay_on = test_active
 
 The controls (Stop, quiet schedule + manual override, Test) are described in the README.
 
-`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 14, active high by default), forced off at start-up. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
+`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 14, active high by default), forced off at start-up. With `heartbeat_s` > 0 (`relay_heartbeat_s`, for the test LED) it blinks 3 times at start, then once every N seconds, skipped while the relay is on; a real relay would click, so it's 0 once the module is wired. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
 
 ## Storage
 

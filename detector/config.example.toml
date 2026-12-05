@@ -20,6 +20,7 @@ max_episode_s = 600
 [relay]
 pin = 14                   # BCM numbering; without gpiozero (laptop) relay changes are only logged
 active_high = true
+heartbeat_s = 0            # >0: 3 blinks at start, then 1 every N s (test LED only, a relay would click)
 
 [storage]
 db = 'data/barks.db'

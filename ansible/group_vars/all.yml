@@ -24,3 +24,4 @@ detector_max_episode_s: 600
 detector_verbose: true        # calibration run: near misses (bark 0.1+) + per-minute max to /var/lib/bark-detector/calibration.log
 relay_pin: 14                 # BCM (physical pin 8, GND on 6); UART must stay off
 relay_active_high: true
+relay_heartbeat_s: 30         # 3 blinks at start, then 1 every 30 s; test LED only: set 0 before wiring the relay module
