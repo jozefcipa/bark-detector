@@ -22,5 +22,5 @@ detector_calm_s: 3.0
 detector_min_hits: 2
 detector_max_episode_s: 600
 detector_verbose: false       # log rms and bark score for every window (calibration); noisy in journald
-relay_pin: 17                 # BCM
+relay_pin: 14                 # BCM (physical pin 8, GND on 6); UART must stay off
 relay_active_high: true

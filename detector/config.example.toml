@@ -18,7 +18,7 @@ min_hits = 2
 max_episode_s = 600
 
 [relay]
-pin = 17                   # BCM numbering; without gpiozero (laptop) relay changes are only logged
+pin = 14                   # BCM numbering; without gpiozero (laptop) relay changes are only logged
 active_high = true
 
 [storage]

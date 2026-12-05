@@ -131,7 +131,7 @@ Each saved episode records whether quiet mode was on and whether Stop relay was 
 - **Raspberry Pi Zero 2 W** (4× Cortex-A53, 512 MB RAM) running Raspberry Pi OS Lite 64-bit (Trixie), 2.5 A power supply.
 - **Vention USB external sound card** (black metal, C-Media chip). USB Audio Class, so no driver: Linux's `snd-usb-audio` handles it. It has **two 3-pole jacks: pink = mic, green = headphones**. ALSA calls it `Device`. Connected through a micro-USB OTG adapter.
 - **Microphone:** anything with a **3-pole plug** goes straight into the pink jack. A **4-pole phone mic** (lavalier, EarPods) does not: in a 3-pole socket its mic contact touches ground and it records pure silence. It needs a headset splitter (one 4-pole socket → pink + green 3-pole plugs). A plain 4-to-3-pole reducer doesn't work either.
-- **Relay:** an opto-isolated relay module that switches on 3.3 V logic, IN on GPIO17 (physical pin 11). For bench testing, an LED with a 330 Ω resistor works in its place.
+- **Relay:** an opto-isolated relay module that switches on 3.3 V logic, IN on GPIO14 (physical pin 8, GND on pin 6; GPIO14 is also UART TX, so keep the serial port off). For bench testing, an LED with a 330 Ω resistor works in its place.
 
 ---
 
