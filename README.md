@@ -16,7 +16,7 @@ Everything runs from your laptop through [`just`](https://github.com/casey/just)
 
 ```bash
 just detector-setup             # detector/.venv + download YAMNet into detector/models
-just build && just detect       # listen on this machine's default mic; dashboard + API at http://localhost:8090 (-v: every window's score)
+just build && just detect       # listen on this machine's default mic; dashboard + API at http://localhost:8090 (-v: near misses, bark 0.1+)
 just classify tests/fixtures/dog-barking.wav   # score a 16 kHz mono WAV (path relative to detector/)
 just test                       # dashboard + detector tests
 
@@ -145,7 +145,7 @@ Each saved episode records whether quiet mode was on and whether Stop relay was 
 | `audio` | the `bark_mic` ALSA device (48 → 16 kHz, shareable), mic gain, auto gain control off |
 | `app` | the detector as the `bark-detector` systemd service: starts on boot, restarts on failure, database in `/var/lib/bark-detector` |
 
-All settings live in `ansible/group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`), and `detector_verbose` to log every window's score while calibrating. Change them there, then `just provision` / `just deploy`.
+All settings live in `ansible/group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`), and `detector_verbose` for a calibration run: near misses (bark score 0.1+, with the top class) and a per-minute max go to `/var/lib/bark-detector/calibration.log`, since the Pi's journal lives in RAM. Change them there, then `just provision` / `just deploy`.
 
 The commands below reach the Pi by its Tailscale name, `bark-detector`; until it has joined the tailnet, use your SSH alias instead.
 

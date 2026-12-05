@@ -9,7 +9,7 @@ User=bark-detector
 # creates /var/lib/bark-detector owned by the service user; also the cwd, where lgpio writes its pipe files
 StateDirectory=bark-detector
 WorkingDirectory=/var/lib/bark-detector
-ExecStart={{ app_dir }}/venv/bin/python -m bark_detector -c /etc/bark-detector/config.toml{{ ' -v' if detector_verbose | bool else '' }}
+ExecStart={{ app_dir }}/venv/bin/python -m bark_detector -c /etc/bark-detector/config.toml{{ ' -v --log-file /var/lib/bark-detector/calibration.log' if detector_verbose | bool else '' }}
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

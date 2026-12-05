@@ -16,6 +16,7 @@ from .web import serve
 
 log = logging.getLogger('bark_detector')
 STATS_EVERY_S = 60
+NEAR_MISS = 0.1  # verbose logs every window scoring at least this, with its top class
 
 
 @dataclass
@@ -24,16 +25,19 @@ class Stats:
     windows: int = 0
     gated: int = 0
     infer_s: float = 0.0
+    max_rms: float = 0.0
+    max_bark: float = 0.0
     report_at: float = field(default_factory=lambda: time.monotonic() + STATS_EVERY_S)
 
     def maybe_report(self) -> None:
         if time.monotonic() < self.report_at:
             return
         ran = self.windows - self.gated
-        log.info('stats: %d windows, %d%% gated, inference avg %.0f ms', self.windows,
-                 100 * self.gated // self.windows, 1000 * self.infer_s / ran if ran else 0)
+        log.info('stats: %d windows, %d%% gated, inference avg %.0f ms, max rms %.4f, max bark %.2f',
+                 self.windows, 100 * self.gated // self.windows, 1000 * self.infer_s / ran if ran else 0,
+                 self.max_rms, self.max_bark)
         self.windows = self.gated = 0
-        self.infer_s = 0.0
+        self.infer_s = self.max_rms = self.max_bark = 0.0
         self.report_at += STATS_EVERY_S
 
 
@@ -52,14 +56,18 @@ def score_window(model: Yamnet, window: np.ndarray, rms_floor: float, stats: Sta
     """Bark score for one window; quiet windows below rms_floor skip inference and score 0."""
     stats.windows += 1
     rms = float(np.sqrt(np.mean(window ** 2)))
-    score = 0.0
+    stats.max_rms = max(stats.max_rms, rms)
     if rms < rms_floor:
         stats.gated += 1
-    else:
-        t0 = time.perf_counter()
-        score = model.bark_score(model.scores(window))
-        stats.infer_s += time.perf_counter() - t0
-    log.debug('rms %.4f bark %.2f', rms, score)
+        return 0.0
+    t0 = time.perf_counter()
+    scores = model.scores(window)
+    score = model.bark_score(scores)
+    stats.infer_s += time.perf_counter() - t0
+    stats.max_bark = max(stats.max_bark, score)
+    if score >= NEAR_MISS:
+        top = int(scores.argmax())
+        log.debug('rms %.4f bark %.2f top %s %.2f', rms, score, model.names[top], scores[top])
     return score
 
 

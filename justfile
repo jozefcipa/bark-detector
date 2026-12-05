@@ -47,7 +47,7 @@ detector-setup:
     mkdir -p models
     while read -r name url; do curl -sSfLo "models/$name" "$url"; done < models.txt
 
-# Listen on this machine's default mic and log hits and episodes. Add -v for every window's score.
+# Listen on this machine's default mic and log hits and episodes. Add -v for near misses (bark 0.1+ with the top class).
 detect *args:
     cd detector && .venv/bin/python -m bark_detector {{args}}
 
