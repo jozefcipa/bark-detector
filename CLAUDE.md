@@ -37,6 +37,7 @@ bark-detector/
 │   │   ├── episodes.py             # episode state machine (no I/O)
 │   │   ├── alert.py                # when the relay is on: rule, quiet schedule + override, stop, test
 │   │   ├── relay.py                # relay GPIO pin only (gpiozero), log-only without it
+│   │   ├── led.py                  # status LED heartbeat (gpiozero), nothing without it
 │   │   ├── store.py                # SQLite schema, reads, writes
 │   │   └── web.py                  # Flask: HTTP API + built dashboard
 │   └── tests/
@@ -57,6 +58,8 @@ Two modules split the job:
 - **`alert.py`** (`Alert`) decides **when** the relay should be on: the rule below, the quiet schedule and override, Stop and Test, and the flags saved with each episode. It's thread-safe: the audio loop and web requests both call it.
 - **`relay.py`** (`Relay`) only drives the GPIO pin: `set(on)`. It knows nothing about barking or quiet hours.
 
+A separate status LED (`led.py`, `Led`) shows the detector is alive: 3 blinks at start, then 1 every `heartbeat_s` (30 s) from its own thread. It never follows the relay.
+
 `Alert` applies one rule on every 0.5 s hop and immediately on every button press:
 
 ```
@@ -66,7 +69,7 @@ relay_on = test_active
 
 The controls (Stop, quiet schedule + manual override, Test) are described in the README.
 
-`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 14, active high by default), forced off at start-up. With `heartbeat_s` > 0 (`relay_heartbeat_s`, for the test LED) it blinks 3 times at start, then once every N seconds, skipped while the relay is on; a real relay would click, so it's 0 once the module is wired. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
+`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 26, active high by default), forced off at start-up. The status LED is on BCM pin 14 (also UART TX, so the serial port stays off). On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
 
 ## Storage
 
@@ -84,6 +87,7 @@ Writes happen only when an episode closes or settings change. Every call opens i
 
 | Endpoint | |
 |---|---|
+| `GET /api/info` | deployed commit and its date (from `[build]` in the config, which the `app` role writes; null on a laptop), detector start time for the uptime |
 | `GET /api/state` | barking?, open episode's start, current bark score, relay on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
 | `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
 | `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per local day: episode count and barking seconds (inclusive, default last 30 days, max 366) |
@@ -115,6 +119,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 
 - **Libraries:** React Router, TanStack Query (polls `/api/state` every 2 s, episodes every 10 s), i18next (English and Slovak, with Slovak plurals), vite-plugin-pwa (installable, app shell works offline, never caches `/api`). No chart or UI library: the timeline, bars and the dog are plain HTML/SVG + CSS.
 - **The dog** (`src/Dog.tsx`) is one SVG with three CSS-driven moods. With reduced motion on, the poses stay and the animations stop.
+- **Footer:** deployed commit, its date and the uptime from `/api/info` (fetched once).
 - **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the relay; indigo means quiet hours.
 
 ## The `app` role

@@ -168,17 +168,3 @@ class TestAlert(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
-
-class TestHeartbeat(unittest.TestCase):
-    def test_blink_skips_while_relay_on(self):
-        from bark_detector import relay
-        relay.BLINK_S = 0
-        r = relay.Relay(14)  # no gpiozero on a laptop: no device, no heartbeat thread
-        pulses = []
-        r.device = SimpleNamespace(value=False, on=lambda: pulses.append(1), off=lambda: None)
-        r.blink(3)
-        self.assertEqual(len(pulses), 3)
-        r.set(True)
-        r.blink(1)
-        self.assertEqual(len(pulses), 3)
-        self.assertTrue(r.device.value)

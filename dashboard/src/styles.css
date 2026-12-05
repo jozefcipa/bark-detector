@@ -89,6 +89,18 @@ h2 {
   padding: 0 1.25rem 4rem;
 }
 
+/* Footer: deployed version and uptime */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
 /* Top bar */
 .topbar {
   display: flex;

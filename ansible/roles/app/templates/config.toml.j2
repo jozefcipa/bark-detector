@@ -20,7 +20,15 @@ max_episode_s = {{ detector_max_episode_s }}
 [relay]
 pin = {{ relay_pin }}
 active_high = {{ relay_active_high | lower }}
-heartbeat_s = {{ relay_heartbeat_s }}
+
+[led]
+pin = {{ led_pin }}
+active_high = {{ led_active_high | lower }}
+heartbeat_s = {{ led_heartbeat_s }}
+
+[build]  # the deployed commit, shown in the dashboard footer
+commit = '{{ lookup("pipe", "git -C " ~ playbook_dir ~ "/.. describe --always --dirty --abbrev=7") }}'
+date = '{{ lookup("pipe", "git -C " ~ playbook_dir ~ "/.. log -1 --format=%cI") }}'
 
 [storage]
 db = '/var/lib/bark-detector/barks.db'

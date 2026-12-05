@@ -6,7 +6,8 @@ A few days of real use on the Pi to calibrate `threshold`, `rms_floor`, `calm_s`
 
 - Pi Zero 2 W, reached as `rpi@bark` (the `ssh bark-detector` alias doesn't resolve here).
 - Mic: the Mozos LAVMIC1 lavalier (4-pole) through a headset splitter into the Vention card's pink jack. Gain `mic_capture_volume: 35` (the maximum).
-- Relay: test LED + resistor on GPIO14 (physical pin 8, GND on pin 6). Heartbeat: 3 blinks when the service starts, then 1 every 30 s while the relay is off, so a glance shows it's alive (`relay_heartbeat_s`).
+- Status LED + resistor on GPIO14 (physical pin 8, GND on pin 6): 3 blinks when the service starts, then 1 every 30 s, so a glance shows it's alive (`led_heartbeat_s`).
+- Relay: GPIO26 (physical pin 37, GND on pin 39), nothing wired yet; `pinctrl get 26` shows its state.
 - `ansible/group_vars/all.yml`: `detector_threshold: 0.5`, `detector_rms_floor: 0.001`, `detector_calm_s: 3.0`, `detector_min_hits: 2`, `detector_verbose: true`.
 
 ### What the bench tests showed

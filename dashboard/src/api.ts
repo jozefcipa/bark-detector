@@ -31,6 +31,8 @@ export type Episode = {
 export type EpisodesResponse = { from: number, to: number, episodes: Episode[] }
 export type DayStat = { date: string, episodes: number, barking_s: number }
 export type Settings = { quiet_from: string, quiet_to: string }
+// The deployed commit (null when not deployed by Ansible) and when the detector started
+export type Info = { commit: string | null, commit_date: string | null, started_at: number }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, init)
@@ -51,6 +53,13 @@ export const useLiveState = () => useQuery({
   queryKey: ['state'],
   queryFn: () => request<State>('/state'),
   refetchInterval: 2000,
+})
+
+// Fixed while the detector runs: fetched once
+export const useInfo = () => useQuery({
+  queryKey: ['info'],
+  queryFn: () => request<Info>('/info'),
+  staleTime: Infinity,
 })
 
 // Rolling window ending now, refreshed every 10 s

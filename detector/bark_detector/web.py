@@ -20,10 +20,11 @@ MAX_DAYS = 366
 mimetypes.add_type('application/manifest+json', '.webmanifest')
 
 
-def create_app(static: str, alert: Alert, store: Store) -> Flask:
+def create_app(static: str, alert: Alert, store: Store, build: dict | None = None) -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config['MAX_CONTENT_LENGTH'] = 4096
     static = os.path.abspath(static)
+    info = {'commit': (build or {}).get('commit'), 'commit_date': (build or {}).get('date'), 'started_at': time.time()}
 
     @app.errorhandler(ValueError)  # bad numbers or dates in the query
     def bad_request(e):
@@ -32,6 +33,10 @@ def create_app(static: str, alert: Alert, store: Store) -> Flask:
     @app.get('/api/state')
     def state():
         return alert.state()
+
+    @app.get('/api/info')
+    def get_info():
+        return info
 
     @app.get('/api/episodes')
     def episodes():
@@ -86,13 +91,13 @@ def create_app(static: str, alert: Alert, store: Store) -> Flask:
     return app
 
 
-def serve(host: str, port: int, static: str, alert: Alert, store: Store) -> BaseWSGIServer:
+def serve(host: str, port: int, static: str, alert: Alert, store: Store, build: dict | None = None) -> BaseWSGIServer:
     """Start the API + dashboard on a background thread."""
     if not os.path.isfile(os.path.join(static, 'index.html')):
         log.warning('no dashboard build in %s (run `just build`): serving the API only', static)
     logging.getLogger('werkzeug').setLevel(logging.WARNING)  # no access log line for every 2 s poll
     # ponytail: werkzeug's threaded server; fine for a few household clients, swap in waitress if that changes
-    server = make_server(host, port, create_app(static, alert, store), threaded=True)
+    server = make_server(host, port, create_app(static, alert, store, build), threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True, name='web').start()
     log.info('dashboard on http://%s:%d', host, server.server_port)
     return server

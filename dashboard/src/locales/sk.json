@@ -103,5 +103,10 @@
     "themeSystem": "Podľa systému",
     "themeLight": "Svetlý",
     "themeDark": "Tmavý"
+  },
+  "footer": {
+    "version": "Verzia {{commit}}",
+    "dev": "Vývojová verzia",
+    "uptime": "Beží {{duration}}"
   }
 }

@@ -1,6 +1,7 @@
 """The web API end to end: real server on a free port, temporary SQLite and dashboard build."""
 import json
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,8 @@ class TestApi(unittest.TestCase):
         (root / 'dist' / 'index.html').write_text('<!doctype html><title>app</title>')
         cls.store = Store(str(root / 'barks.db'))
         cls.alert = Alert(FakeRelay(), '22:00', '07:00')
-        cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.alert, cls.store)
+        cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.alert, cls.store,
+                           {'commit': 'abc1234', 'date': '2026-12-05T17:03:00+01:00'})
         cls.base = f'http://127.0.0.1:{cls.server.server_port}'
 
         # two episodes on 1 June (local), one on 3 June
@@ -69,6 +71,12 @@ class TestApi(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(set(s), {'barking', 'episode_start', 'score', 'relay_on', 'relay_stopped', 'test_active',
                                   'quiet', 'quiet_reason', 'quiet_until', 'quiet_from', 'quiet_to'})
+
+    def test_info(self):
+        status, info = self.call('/api/info')
+        self.assertEqual(status, 200)
+        self.assertEqual((info['commit'], info['commit_date']), ('abc1234', '2026-12-05T17:03:00+01:00'))
+        self.assertLessEqual(info['started_at'], time.time())
 
     def test_episodes_in_range(self):
         start = datetime(2026, 6, 1).timestamp()

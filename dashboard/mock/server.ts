@@ -1,7 +1,7 @@
 // Dev-only stand-in for the Python detector's HTTP API, so the dashboard can be built
 // before the Pi side exists. Fake history for 90 days; a fake dog barks for 20 s every 90 s.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import type { Episode, State } from '../src/api.ts'
+import type { Episode, Info, State } from '../src/api.ts'
 import { dateKey, dayRange, nowTs, quietWindows, shiftDay } from '../src/time.ts'
 
 const DAY = 86400
@@ -9,6 +9,7 @@ const HM = /^([01]\d|2[0-3]):[0-5]\d$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 const settings = { quiet_from: '22:00', quiet_to: '07:00' }
+const info: Info = { commit: 'mock', commit_date: new Date().toISOString(), started_at: nowTs() }
 let override: boolean | null = null
 let overrideUntil = 0
 let stoppedEpisode: number | null = null
@@ -93,6 +94,9 @@ createServer(async (req, res) => {
 
   if (route === 'GET /api/state') {
     return json(res, 200, state())
+  }
+  if (route === 'GET /api/info') {
+    return json(res, 200, info)
   }
   if (route === 'GET /api/episodes') {
     const to = Number(url.searchParams.get('to') ?? nowTs())

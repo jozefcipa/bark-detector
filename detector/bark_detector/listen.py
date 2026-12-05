@@ -9,6 +9,7 @@ import numpy as np
 
 from .episodes import Episode, EpisodeTracker
 from .alert import Alert
+from .led import Led
 from .relay import Relay
 from .model import HOP, SAMPLE_RATE, WINDOW, WINDOW_S, Yamnet, load_model
 from .store import Store
@@ -97,9 +98,11 @@ def listen(cfg: dict) -> None:
     store = Store(cfg['storage']['db'])
     rc = cfg['relay']
     s = store.settings()  # quiet hours are set in the dashboard
-    alert = Alert(Relay(rc['pin'], rc['active_high'], rc['heartbeat_s']), s['quiet_from'], s['quiet_to'])
+    alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'])
+    lc = cfg['led']
+    Led(lc['pin'], lc['active_high'], lc['heartbeat_s'])
     wc = cfg['web']
-    serve(wc['host'], wc['port'], wc['static'], alert, store)
+    serve(wc['host'], wc['port'], wc['static'], alert, store, cfg.get('build', {}))
 
     device = cfg['audio']['device'] or None
     with sd.InputStream(device=device, samplerate=SAMPLE_RATE, channels=1, dtype='float32', blocksize=HOP) as stream:

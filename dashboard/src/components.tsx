@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { useLiveState, type Episode } from './api'
-import { fmtDuration, fmtPercent, fmtTime, fmtWhen, hourTicks, quietWindows } from './time'
+import { useInfo, useLiveState, type Episode } from './api'
+import { dateKey, fmtDay, fmtDuration, fmtPercent, fmtTime, fmtWhen, hourTicks, nowTs, quietWindows } from './time'
 
 export function Layout() {
   const { t } = useTranslation()
@@ -22,7 +22,25 @@ export function Layout() {
       <main>
         <Outlet />
       </main>
+      <Footer />
     </div>
+  )
+}
+
+// Deployed commit and uptime; re-renders with the 2 s state poll in Layout
+function Footer() {
+  const { t } = useTranslation()
+  const { data } = useInfo()
+  if (!data) {
+    return null
+  }
+  const committed = data.commit_date ? new Date(data.commit_date) : null
+  return (
+    <footer className='footer'>
+      <span>{data.commit ? t('footer.version', { commit: data.commit }) : t('footer.dev')}</span>
+      {committed && <span>{fmtDay(dateKey(committed), 'short')} {fmtTime(committed.getTime() / 1000)}</span>}
+      <span>{t('footer.uptime', { duration: fmtDuration(nowTs() - data.started_at) })}</span>
+    </footer>
   )
 }
 
