@@ -122,7 +122,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 ## Dashboard internals
 
 - **Libraries:** React Router, TanStack Query (polls `/api/state` every 2 s, episodes every 10 s), i18next (English and Slovak, with Slovak plurals), vite-plugin-pwa (installable, app shell works offline, never caches `/api`). No chart or UI library: the timeline, bars and the dog are plain HTML/SVG + CSS.
-- **The dog** (`src/Dog.tsx`) is one SVG with three CSS-driven moods. With reduced motion on, the poses stay and the animations stop.
+- **The dog** (`src/Dog.tsx`) is a black wolfdog, one SVG with three CSS-driven moods (charcoal in dark mode so it stays visible). The top-bar head and the app icons (`public/icon.svg`, PNGs rendered from it) reuse its head. With reduced motion on, the poses stay and the animations stop.
 - **Footer:** deployed commit (a link to it on GitHub) and the uptime, with the start time on hover, from `/api/info` (fetched once).
 - **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the relay; indigo means quiet hours.
 

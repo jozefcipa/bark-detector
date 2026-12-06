@@ -17,12 +17,15 @@
   --relay-off: light-dark(#aab3bf, #3a4453);
   --focus: light-dark(#2f6fdb, #7aa7ff);
 
-  --dog-fur: #e3a857;
-  --dog-fur-dark: #c58638;
-  --dog-ear: #8c5527;
-  --dog-light: #f6e2c0;
-  --dog-light-dark: #e9c993;
-  --dog-ink: #1c2430;
+  /* A black wolfdog: charcoal instead of black in dark mode, so it doesn't vanish into the background */
+  --dog-fur: light-dark(#2a2e35, #4b525e);
+  --dog-fur-dark: light-dark(#191c21, #363c46);
+  --dog-ear: light-dark(#14161a, #2d323b);
+  --dog-ear-inner: light-dark(#5d636e, #737b88);
+  --dog-light: light-dark(#4f545e, #6f7783);
+  --dog-light-dark: light-dark(#3f434c, #5b626e);
+  --dog-eye: #e8a317;
+  --dog-ink: #0c0e11;
   --dog-mouth: #8e2f3a;
 
   --font: 'Bricolage Grotesque Variable', system-ui, sans-serif;

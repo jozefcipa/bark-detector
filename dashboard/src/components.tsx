@@ -111,16 +111,19 @@ function Footer() {
   )
 }
 
-// The app icon's dog head; glows while the relay is on
+// The app icon's wolfdog head; glows while the relay is on
 function DogHead({ on }: { on: boolean }) {
   return (
-    <svg className={on ? 'brand-icon on' : 'brand-icon'} viewBox='141 24 96 96' aria-hidden='true'>
+    <svg className={on ? 'brand-icon on' : 'brand-icon'} viewBox='143 16 96 96' aria-hidden='true'>
+      <path d='M180 52 C 184 40, 190 31, 197 24 C 201 34, 202 45, 199 56 Z' fill='var(--dog-fur-dark)' />
+      <path d='M161 60 C 161 46, 165 33, 170 21 C 180 29, 188 39, 193 50 Z' fill='var(--dog-ear)' />
       <circle cx='180' cy='72' r='28' fill='var(--dog-fur)' />
-      <path d='M166 52 C 150 54, 143 78, 151 99 C 162 97, 171 80, 175 57 Z' fill='var(--dog-ear)' />
-      <path d='M198 90 C 210 90, 222 89, 226 88 C 222 96, 210 100, 198 98 Z' fill='var(--dog-light-dark)' />
-      <path d='M196 64 C 214 62, 228 68, 231 79 C 232 87, 221 92, 199 92 Z' fill='var(--dog-light)' />
-      <ellipse cx='229' cy='73' rx='6' ry='5' fill='var(--dog-ink)' />
-      <circle cx='190' cy='64' r='4' fill='var(--dog-ink)' />
+      <path d='M168 47 C 168 41, 169.5 35, 171.5 30 C 176 34, 180 39, 183 45 C 178 44, 172 45, 168 47 Z' fill='var(--dog-ear-inner)' />
+      <path d='M198 90 C 210 90, 224 89, 229 87 C 224 95, 210 99, 198 98 Z' fill='var(--dog-light-dark)' />
+      <path d='M198 61 C 214 60, 229 66, 234 76 C 235 85, 223 90, 201 92 C 192 86, 191 68, 198 61 Z' fill='var(--dog-light)' />
+      <ellipse cx='230' cy='74' rx='5.5' ry='4.5' fill='var(--dog-ink)' />
+      <ellipse cx='190' cy='64' rx='4.6' ry='3.6' fill='var(--dog-eye)' />
+      <circle cx='190.4' cy='64' r='2' fill='var(--dog-ink)' />
     </svg>
   )
 }

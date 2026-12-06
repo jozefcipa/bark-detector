@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 export type DogMood = 'barking' | 'idle' | 'sleeping'
 
-// A lying dog drawn in one rig; the mood class switches pose and animation (see .dog in styles.css).
+// A lying black wolfdog drawn in one rig; the mood class switches pose and animation (see .dog in styles.css).
 // Pose groups (*-pose) carry the transitioned resting position, inner groups carry the looping motion.
 export function Dog({ mood }: { mood: DogMood }) {
   const { t } = useTranslation()
@@ -12,7 +12,7 @@ export function Dog({ mood }: { mood: DogMood }) {
 
       <g className='dog-tail-pose'>
         <g className='dog-tail-anim'>
-          <path d='M60 124 C 42 120, 28 106, 24 88' fill='none' stroke='var(--dog-fur-dark)' strokeWidth='11' strokeLinecap='round' />
+          <path d='M60 124 C 42 120, 28 106, 24 88' fill='none' stroke='var(--dog-fur-dark)' strokeWidth='15' strokeLinecap='round' />
         </g>
       </g>
 
@@ -29,17 +29,23 @@ export function Dog({ mood }: { mood: DogMood }) {
       <g className='dog-head-pose'>
         <g className='dog-head-anim'>
           <path d='M140 122 C 136 98, 148 80, 168 74 L 188 100 C 180 112, 166 122, 140 126 Z' fill='var(--dog-fur)' />
+          {/* far ear peeks out behind the head */}
+          <path d='M180 52 C 184 40, 190 31, 197 24 C 201 34, 202 45, 199 56 Z' fill='var(--dog-fur-dark)' />
+          {/* near ear: upright and pointed, its base tucked behind the head */}
+          <path d='M161 60 C 161 46, 165 33, 170 21 C 180 29, 188 39, 193 50 Z' fill='var(--dog-ear)' />
           <circle cx='180' cy='72' r='28' fill='var(--dog-fur)' />
-          <path d='M166 52 C 150 54, 143 78, 151 99 C 162 97, 171 80, 175 57 Z' fill='var(--dog-ear)' />
-          <path className='dog-mouth' d='M198 90 L 228 86 L 220 104 Z' fill='var(--dog-mouth)' />
-          <path className='dog-jaw' d='M198 90 C 210 90, 222 89, 226 88 C 222 96, 210 100, 198 98 Z' fill='var(--dog-light-dark)' />
-          <path d='M196 64 C 214 62, 228 68, 231 79 C 232 87, 221 92, 199 92 Z' fill='var(--dog-light)' />
-          <ellipse cx='229' cy='73' rx='6' ry='5' fill='var(--dog-ink)' />
+          <path d='M168 47 C 168 41, 169.5 35, 171.5 30 C 176 34, 180 39, 183 45 C 178 44, 172 45, 168 47 Z' fill='var(--dog-ear-inner)' />
+          <path className='dog-mouth' d='M198 90 L 230 86 L 220 104 Z' fill='var(--dog-mouth)' />
+          <path className='dog-jaw' d='M198 90 C 210 90, 224 89, 229 87 C 224 95, 210 99, 198 98 Z' fill='var(--dog-light-dark)' />
+          {/* long, narrow muzzle with a grey mask */}
+          <path d='M198 61 C 214 60, 229 66, 234 76 C 235 85, 223 90, 201 92 C 192 86, 191 68, 198 61 Z' fill='var(--dog-light)' />
+          <ellipse cx='230' cy='74' rx='5.5' ry='4.5' fill='var(--dog-ink)' />
           <g className='dog-eye-open'>
-            <circle cx='190' cy='64' r='4' fill='var(--dog-ink)' />
-            <circle cx='191.5' cy='62.5' r='1.3' fill='#fff' />
+            <ellipse cx='190' cy='64' rx='4.6' ry='3.6' fill='var(--dog-eye)' />
+            <circle cx='190.4' cy='64' r='2' fill='var(--dog-ink)' />
+            <circle cx='191.6' cy='62.8' r='0.9' fill='#fff' />
           </g>
-          <path className='dog-eye-closed' d='M184 66 Q 190 71, 196 66' fill='none' stroke='var(--dog-ink)' strokeWidth='2.5' strokeLinecap='round' />
+          <path className='dog-eye-closed' d='M184 66 Q 190 71, 196 66' fill='none' stroke='var(--dog-light)' strokeWidth='2.5' strokeLinecap='round' />
         </g>
       </g>
 
