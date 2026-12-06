@@ -65,6 +65,10 @@ provision *args: build _ansible
 deploy: build _ansible
     cd ansible && ansible-playbook site.yml --tags app
 
+# Dashboard access codes on the Pi: `just codes add <name>` (prints the code once), `just codes list`, `just codes rm <name>`.
+codes *args:
+    ssh rpi@bark sudo -u bark-detector /opt/bark-detector/venv/bin/python -m bark_detector -c /etc/bark-detector/config.toml codes {{args}}
+
 _ansible:
     #!/usr/bin/env bash
     if ! command -v ansible-playbook >/dev/null 2>&1; then

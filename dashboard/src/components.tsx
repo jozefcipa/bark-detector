@@ -1,11 +1,13 @@
+import { useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { useInfo, useLiveState, type Episode } from './api'
+import { isUnauthorized, useInfo, useLiveState, useLogin, type Episode } from './api'
 import { dateKey, fmtDay, fmtDuration, fmtPercent, fmtTime, fmtWhen, hourTicks, nowTs, quietWindows } from './time'
 
 export function Layout() {
   const { t } = useTranslation()
-  const { data } = useLiveState()
+  const { data, error } = useLiveState()
+  const locked = isUnauthorized(error)
   return (
     <div className='app'>
       <header className='topbar'>
@@ -13,17 +15,62 @@ export function Layout() {
           <DogHead on={data?.relay_on ?? false} />
           {t('app.name')}
         </Link>
-        <nav aria-label={t('nav.label')}>
-          <NavLink to='/' end>{t('nav.live')}</NavLink>
-          <NavLink to='/history'>{t('nav.history')}</NavLink>
-          <NavLink to='/settings'>{t('nav.settings')}</NavLink>
-        </nav>
+        {!locked && (
+          <nav aria-label={t('nav.label')}>
+            <NavLink to='/' end>{t('nav.live')}</NavLink>
+            <NavLink to='/history'>{t('nav.history')}</NavLink>
+            <NavLink to='/settings'>{t('nav.settings')}</NavLink>
+          </nav>
+        )}
       </header>
       <main>
-        <Outlet />
+        {locked ? <Login /> : <Outlet />}
       </main>
       <Footer />
     </div>
+  )
+}
+
+// Shown instead of every page while the API answers 401
+function Login() {
+  const { t } = useTranslation()
+  const [code, setCode] = useState('')
+  const login = useLogin()
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    login.mutate(code.trim())
+  }
+
+  return (
+    <section className='block'>
+      <form className='card login' onSubmit={submit} aria-labelledby='login-title'>
+        <h1 id='login-title'>{t('login.title')}</h1>
+        <p className='hint'>{t('login.hint')}</p>
+        {/* Password managers save a username + password pair: a fixed hidden username labels the entry */}
+        <input type='text' name='username' autoComplete='username' value='bark-detector' readOnly hidden />
+        <div className='fields'>
+          <label>
+            {t('login.code')}
+            <input
+              type='password'
+              name='password'
+              required
+              autoFocus
+              autoComplete='current-password'
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className='form-actions'>
+          <button className='btn primary' type='submit' disabled={login.isPending}>{t('login.submit')}</button>
+          <span role='status' className='error-text'>
+            {login.isError && (isUnauthorized(login.error) ? t('login.wrong') : t('live.failed', { message: login.error.message }))}
+          </span>
+        </div>
+      </form>
+    </section>
   )
 }
 

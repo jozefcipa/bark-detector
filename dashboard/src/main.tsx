@@ -6,6 +6,7 @@ import '@fontsource-variable/bricolage-grotesque'
 import './i18n'
 import { useTranslation } from 'react-i18next'
 import './styles.css'
+import { isUnauthorized } from './api'
 import { Layout } from './components'
 import { LivePage } from './pages/Live'
 import { HistoryPage } from './pages/History'
@@ -31,7 +32,7 @@ const router = createBrowserRouter([
 ])
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 5000 } },
+  defaultOptions: { queries: { retry: (failures, e) => failures < 1 && !isUnauthorized(e), staleTime: 5000 } },
 })
 
 createRoot(document.getElementById('root')!).render(

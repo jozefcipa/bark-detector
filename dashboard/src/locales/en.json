@@ -102,5 +102,12 @@
     "version": "Version {{commit}}",
     "dev": "Development build",
     "uptime": "Running for {{duration}}"
+  },
+  "login": {
+    "title": "Enter your access code",
+    "hint": "You got it from whoever runs the detector. This device remembers it.",
+    "code": "Access code",
+    "submit": "Continue",
+    "wrong": "That code doesn't work."
   }
 }

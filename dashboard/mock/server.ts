@@ -8,6 +8,10 @@ const DAY = 86400
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
+// Access codes: log in with this one (the real detector keeps hashed codes in SQLite)
+const CODE = 'dev'
+const COOKIE_MAX_AGE = 60 * DAY
+
 const settings = { quiet_from: '22:00', quiet_to: '07:00' }
 const info: Info = { commit: 'mock', commit_date: new Date().toISOString(), started_at: nowTs() }
 let override: boolean | null = null
@@ -70,10 +74,18 @@ function state(): State {
   }
 }
 
-function json(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { 'Content-Type': 'application/json' })
-  res.end(JSON.stringify(body))
+// Every authenticated response renews the cookie (Secure only behind HTTPS, like web.py)
+function json(res: ServerResponse, status: number, body: unknown, code?: string) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (code) {
+    const secure = res.req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+    headers['Set-Cookie'] = `code=${code}; Max-Age=${COOKIE_MAX_AGE}; HttpOnly; SameSite=Strict; Path=/${secure}`
+  }
+  res.writeHead(status, headers)
+  res.end(status === 204 ? undefined : JSON.stringify(body))
 }
+
+const cookieCode = (req: IncomingMessage) => req.headers.cookie?.match(/(?:^|;\s*)code=([^;]*)/)?.[1]
 
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = ''
@@ -92,16 +104,31 @@ createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost')
   const route = `${req.method} ${url.pathname}`
 
+  if (route === 'POST /api/login') {
+    const { code } = await readBody(req)
+    if (typeof code !== 'string') {
+      return json(res, 400, { error: 'Body must be {"code": "..."}' })
+    }
+    if (code.trim() !== CODE) {
+      return json(res, 401, { error: 'Unknown code' })
+    }
+    return json(res, 204, null, CODE)
+  }
+  if (cookieCode(req) !== CODE) {
+    return json(res, 401, { error: 'Enter your access code' })
+  }
+  const send = (status: number, body: unknown) => json(res, status, body, CODE)
+
   if (route === 'GET /api/state') {
-    return json(res, 200, state())
+    return send(200, state())
   }
   if (route === 'GET /api/info') {
-    return json(res, 200, info)
+    return send(200, info)
   }
   if (route === 'GET /api/episodes') {
     const to = Number(url.searchParams.get('to') ?? nowTs())
     const from = Number(url.searchParams.get('from') ?? to - DAY)
-    return json(res, 200, {
+    return send(200, {
       from,
       to,
       episodes: episodes.filter((e) => e.end_ts > from && e.start_ts < to),
@@ -111,7 +138,7 @@ createServer(async (req, res) => {
     const to = url.searchParams.get('to') ?? dateKey(new Date())
     const from = url.searchParams.get('from') ?? shiftDay(to, -29)
     if (!DATE.test(from) || !DATE.test(to) || from > to) {
-      return json(res, 400, { error: 'from and to must be YYYY-MM-DD, from <= to' })
+      return send(400, { error: 'from and to must be YYYY-MM-DD, from <= to' })
     }
     const days = []
     for (let date = from; date <= to && days.length < 366; date = shiftDay(date, 1)) {
@@ -119,37 +146,37 @@ createServer(async (req, res) => {
       const inDay = episodes.filter((e) => e.start_ts >= start && e.start_ts < end)
       days.push({ date, episodes: inDay.length, barking_s: inDay.reduce((sum, e) => sum + e.duration_s, 0) })
     }
-    return json(res, 200, { days })
+    return send(200, { days })
   }
   if (route === 'POST /api/relay/stop') {
     const s = state()
     if (s.relay_on && !s.test_active) {
       stoppedEpisode = s.episode_start
     }
-    return json(res, 200, state())
+    return send(200, state())
   }
   if (route === 'POST /api/relay/test') {
     testUntil = nowTs() + 3
-    return json(res, 200, state())
+    return send(200, state())
   }
   if (route === 'POST /api/quiet') {
     const { on } = await readBody(req)
     if (typeof on !== 'boolean') {
-      return json(res, 400, { error: 'Body must be {"on": true | false}' })
+      return send(400, { error: 'Body must be {"on": true | false}' })
     }
     const t = nowTs()
     override = on === inSchedule(t) ? null : on
     overrideUntil = boundaries(t)[0] ?? Infinity
-    return json(res, 200, state())
+    return send(200, state())
   }
   if (route === 'PUT /api/settings') {
     const { quiet_from, quiet_to } = await readBody(req)
     if (typeof quiet_from !== 'string' || typeof quiet_to !== 'string' || !HM.test(quiet_from) || !HM.test(quiet_to)) {
-      return json(res, 400, { error: 'quiet_from and quiet_to must be HH:MM' })
+      return send(400, { error: 'quiet_from and quiet_to must be HH:MM' })
     }
     Object.assign(settings, { quiet_from, quiet_to })
     override = null
-    return json(res, 200, state())
+    return send(200, state())
   }
-  json(res, 404, { error: `No route for ${route}` })
+  send(404, { error: `No route for ${route}` })
 }).listen(Number(process.env.PORT ?? 8090))

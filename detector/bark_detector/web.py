@@ -7,7 +7,7 @@ import threading
 import time
 from datetime import date, timedelta
 
-from flask import Flask, request, send_from_directory
+from flask import Flask, g, request, send_from_directory
 from werkzeug.security import safe_join
 from werkzeug.serving import BaseWSGIServer, make_server
 
@@ -17,6 +17,8 @@ from .store import Store
 log = logging.getLogger('bark_detector')
 HM = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
 MAX_DAYS = 366
+COOKIE = 'code'
+COOKIE_MAX_AGE = 60 * 86400  # slides: every authenticated response renews it
 mimetypes.add_type('application/manifest+json', '.webmanifest')
 
 
@@ -25,6 +27,36 @@ def create_app(static: str, alert: Alert, store: Store, build: dict | None = Non
     app.config['MAX_CONTENT_LENGTH'] = 4096
     static = os.path.abspath(static)
     info = {'commit': (build or {}).get('commit'), 'commit_date': (build or {}).get('date'), 'started_at': time.time()}
+
+    # Access codes: every /api route but login needs a valid code cookie. The app shell stays public.
+    @app.before_request
+    def require_code():
+        if not request.path.startswith('/api/') or request.path == '/api/login':
+            return None
+        code = request.cookies.get(COOKIE, '')
+        if not store.code_ok(code):
+            return {'error': 'Enter your access code'}, 401
+        g.code = code
+        return None
+
+    @app.after_request
+    def renew_code(res):
+        if 'code' in g:
+            # Secure only behind Traefik's HTTPS: browsers drop Secure cookies sent over plain HTTP (LAN)
+            secure = request.is_secure or request.headers.get('X-Forwarded-Proto') == 'https'
+            res.set_cookie(COOKIE, g.code, max_age=COOKIE_MAX_AGE, httponly=True, samesite='Strict', secure=secure)
+        return res
+
+    @app.post('/api/login')
+    def login():
+        code = (request.get_json(silent=True) or {}).get('code')
+        if not isinstance(code, str):
+            return {'error': 'Body must be {"code": "..."}'}, 400
+        code = code.strip()
+        if not store.code_ok(code):
+            return {'error': 'Unknown code'}, 401
+        g.code = code
+        return '', 204
 
     @app.errorhandler(ValueError)  # bad numbers or dates in the query
     def bad_request(e):

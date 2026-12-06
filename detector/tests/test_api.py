@@ -1,5 +1,7 @@
 """The web API end to end: real server on a free port, temporary SQLite and dashboard build."""
+import hashlib
 import json
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -39,6 +41,8 @@ class TestApi(unittest.TestCase):
         cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.alert, cls.store,
                            {'commit': 'abc1234', 'date': '2026-12-05T17:03:00+01:00'})
         cls.base = f'http://127.0.0.1:{cls.server.server_port}'
+        cls.code = cls.store.add_code('tester')
+        cls.cookie = f'code={cls.code}'
 
         # two episodes on 1 June (local), one on 3 June
         def ep(day, hm, duration, quiet=False, stopped=False):
@@ -56,15 +60,62 @@ class TestApi(unittest.TestCase):
         cls.server.server_close()
         cls.tmp.cleanup()
 
-    def call(self, path: str, method: str = 'GET', body=None) -> tuple[int, dict | str]:
+    def call(self, path: str, method: str = 'GET', body=None, cookie: str | None = None,
+             headers: dict | None = None) -> tuple[int, dict | str]:
+        status, raw, res_headers = self.raw_call(path, method, body, cookie, headers)
+        return status, json.loads(raw) if res_headers['Content-Type'] == 'application/json' else raw
+
+    def raw_call(self, path, method='GET', body=None, cookie=None, headers=None):
         data = None if body is None else json.dumps(body).encode()
-        req = Request(self.base + path, data=data, method=method, headers={'Content-Type': 'application/json'})
+        req = Request(self.base + path, data=data, method=method, headers={
+            'Content-Type': 'application/json', 'Cookie': self.cookie if cookie is None else cookie, **(headers or {})})
         try:
             with urlopen(req) as res:
-                status, raw, ctype = res.status, res.read().decode(), res.headers['Content-Type']
+                return res.status, res.read().decode(), res.headers
         except HTTPError as e:
-            status, raw, ctype = e.code, e.read().decode(), e.headers['Content-Type']
-        return status, json.loads(raw) if ctype == 'application/json' else raw
+            return e.code, e.read().decode(), e.headers
+
+    def test_api_needs_a_code(self):
+        for path in ['/api/state', '/api/info', '/api/episodes', '/api/nope']:
+            for cookie in ['', 'code=wrong']:
+                with self.subTest(path=path, cookie=cookie):
+                    self.assertEqual(self.call(path, cookie=cookie)[0], 401)
+        self.assertEqual(self.call('/api/relay/test', 'POST', cookie='')[0], 401)
+        self.assertFalse(self.alert.state()['test_active'])
+        # the app shell stays public
+        self.assertIn('<title>app</title>', self.call('/history', cookie='')[1])
+
+    def test_login(self):
+        self.assertEqual(self.call('/api/login', 'POST', {'code': 'wrong'}, cookie='')[0], 401)
+        self.assertEqual(self.call('/api/login', 'POST', {'nope': 1}, cookie='')[0], 400)
+        status, _, headers = self.raw_call('/api/login', 'POST', {'code': f' {self.code} '}, cookie='')
+        self.assertEqual(status, 204)
+        cookie = headers['Set-Cookie']
+        self.assertTrue(cookie.startswith(f'code={self.code};'))
+        for flag in ['Max-Age=5184000', 'HttpOnly', 'SameSite=Strict', 'Path=/']:
+            self.assertIn(flag, cookie)
+        self.assertNotIn('Secure', cookie)  # plain HTTP on the LAN
+
+    def test_cookie_slides_and_is_secure_behind_https(self):
+        _, _, headers = self.raw_call('/api/state', headers={'X-Forwarded-Proto': 'https'})
+        self.assertIn('Max-Age=5184000', headers['Set-Cookie'])
+        self.assertIn('Secure', headers['Set-Cookie'])
+        self.assertIsNone(self.raw_call('/api/state', cookie='')[2]['Set-Cookie'])
+
+    def test_revoked_code_stops_working(self):
+        code = self.store.add_code('visitor')
+        self.assertEqual(self.call('/api/state', cookie=f'code={code}')[0], 200)
+        self.assertEqual([c['name'] for c in self.store.codes()], ['tester', 'visitor'])
+        self.assertTrue(self.store.remove_code('visitor'))
+        self.assertEqual(self.call('/api/state', cookie=f'code={code}')[0], 401)
+        self.assertFalse(self.store.remove_code('visitor'))
+
+    def test_codes_are_stored_hashed(self):
+        with self.assertRaises(ValueError):
+            self.store.add_code('tester')
+        with sqlite3.connect(self.store.path) as db:
+            stored = db.execute("SELECT hash FROM access_codes WHERE name = 'tester'").fetchone()[0]
+        self.assertEqual(stored, hashlib.sha256(self.code.encode()).hexdigest())
 
     def test_state(self):
         status, s = self.call('/api/state')
@@ -119,7 +170,7 @@ class TestApi(unittest.TestCase):
         self.assertEqual(self.store.settings(), {'quiet_from': '21:30', 'quiet_to': '06:45'})
 
     def test_bad_json_and_unknown_routes(self):
-        req = Request(self.base + '/api/quiet', data=b'{nope', method='POST')
+        req = Request(self.base + '/api/quiet', data=b'{nope', method='POST', headers={'Cookie': self.cookie})
         with self.assertRaises(HTTPError) as e:
             urlopen(req)
         self.assertEqual(e.exception.code, 400)

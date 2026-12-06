@@ -34,12 +34,24 @@ export type Settings = { quiet_from: string, quiet_to: string }
 // The deployed commit (null when not deployed by Ansible) and when the detector started
 export type Info = { commit: string | null, commit_date: string | null, started_at: number }
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+// No valid access code cookie: the dashboard shows the login screen
+export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, init)
   if (!res.ok) {
-    throw new Error(`${init?.method ?? 'GET'} /api${path} answered ${res.status}`)
+    throw new ApiError(`${init?.method ?? 'GET'} /api${path} answered ${res.status}`, res.status)
   }
-  return res.json() as Promise<T>
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>
 }
 
 const send = <T>(method: 'POST' | 'PUT', path: string, body?: unknown) =>
@@ -96,4 +108,13 @@ export function useControls() {
     quiet: useMutation({ mutationFn: (on: boolean) => send<State>('POST', '/quiet', { on }), onSuccess }),
     settings: useMutation({ mutationFn: (s: Settings) => send<State>('PUT', '/settings', s), onSuccess }),
   }
+}
+
+// Sets the access code cookie; then every query is refetched with it
+export function useLogin() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (code: string) => send<void>('POST', '/login', { code }),
+    onSuccess: () => client.invalidateQueries(),
+  })
 }

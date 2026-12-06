@@ -108,5 +108,12 @@
     "version": "Verzia {{commit}}",
     "dev": "Vývojová verzia",
     "uptime": "Beží {{duration}}"
+  },
+  "login": {
+    "title": "Zadajte prístupový kód",
+    "hint": "Dostali ste ho od toho, kto detektor spravuje. Toto zariadenie si ho zapamätá.",
+    "code": "Prístupový kód",
+    "submit": "Pokračovať",
+    "wrong": "Tento kód nefunguje."
   }
 }

@@ -955,6 +955,16 @@ a.cal-day:hover {
   color: var(--muted);
 }
 
+/* Login */
+.login {
+  max-width: 28rem;
+  margin: 2rem auto;
+}
+
+.login .fields label {
+  flex: 1;
+}
+
 /* Small screens */
 @media (max-width: 760px) {
   h1 {

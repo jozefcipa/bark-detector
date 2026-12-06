@@ -78,6 +78,7 @@ The controls (Stop, quiet schedule + manual override, Test) are described in the
 - `episodes`: one row per closed episode: `start_ts`, `end_ts` (unix seconds, UTC), `duration_s`, `hits`, `peak_score`, `quiet`, `relay_stopped`.
 - `hits`: every hit window of a saved episode (`ts`, `score`, `episode_id`), for intensity inside an episode.
 - `settings`: quiet hours, set only in the dashboard (22:00–07:00 until first saved). They survive restarts and re-provisioning.
+- `access_codes`: one dashboard code per person (`name`, SHA-256 `hash`, `created_at`), managed with `just codes add|list|rm`. Only the hash is stored, so a copied database reveals no working code.
 
 Writes happen only when an episode closes or settings change. Every call opens its own short connection, so the audio thread and the web threads never share one; WAL mode lets reads run while a write is in progress. Per-day stats group episodes by their start in local time. `scp bark-detector:/var/lib/bark-detector/barks.db .` copies the Pi's database for backup or a look with `sqlite3`.
 
@@ -87,6 +88,7 @@ Writes happen only when an episode closes or settings change. Every call opens i
 
 | Endpoint | |
 |---|---|
+| `POST /api/login` | `{"code": "..."}`: `204` and sets the code as the `code` cookie, `401` for an unknown code |
 | `GET /api/info` | deployed commit and its date (from `[build]` in the config, which the `app` role writes; null on a laptop), detector start time for the uptime |
 | `GET /api/state` | barking?, open episode's start, current bark score, relay on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
 | `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
@@ -96,14 +98,16 @@ Writes happen only when an episode closes or settings change. Every call opens i
 | `POST /api/quiet` | `{"on": true \| false}`: manual override until the next schedule boundary |
 | `PUT /api/settings` | `{"quiet_from": "22:00", "quiet_to": "07:00"}` (`HH:MM`; equal times turn the schedule off) |
 
-Every control answers with the new state. Bad input gets a `400` with `{"error": ...}`. Actions are `POST`/`PUT` only, so link previews can't trigger them. There's no login: anyone who can reach the port can press the buttons, which is why the Pi will listen only on the LAN and Tailscale.
+Every control answers with the new state. Bad input gets a `400` with `{"error": ...}`. Actions are `POST`/`PUT` only, so link previews can't trigger them.
+
+**Access codes** (light protection, not a security boundary: it keeps strangers off the buttons). Every `/api` route except login answers `401` without a valid `code` cookie, on the LAN too; the app shell and static files stay public. No sessions: each request hashes the cookie and looks it up, so `codes rm` takes effect at once. The cookie is `HttpOnly; SameSite=Strict`, `Secure` only when `X-Forwarded-Proto` says HTTPS (plain-HTTP LAN logins would lose it otherwise), and every authenticated response renews its 60-day `Max-Age`. On a `401` the dashboard shows the code screen instead of the page. The mock accepts the code `dev`.
 
 ## Tests
 
 `just test` runs the dashboard tests, then:
 
 - `detector/tests/test_logic.py`: the episode tracker on made-up hit sequences (pauses, calm timeout, dropped single hits, max length); the quiet schedule (overnight, exact boundaries, schedule off); `Alert` with a fake clock and a fake relay (stop, quiet, test expiry, manual override handing over to the schedule).
-- `detector/tests/test_api.py`: the real HTTP server on a free port with a temporary database: every endpoint, validation, per-local-day stats, the app-shell fallback and path traversal.
+- `detector/tests/test_api.py`: the real HTTP server on a free port with a temporary database: every endpoint, access codes (401 without one, login cookie flags, sliding renewal, revocation, stored hashed), validation, per-local-day stats, the app-shell fallback and path traversal.
 - `detector/tests/test_model.py`: real recordings in `detector/tests/fixtures/` through the model and tracker, exactly like the live loop. The barking clip must give **one episode**; speech, chainsaw, plane, birds and traffic must give **zero hits**. Skipped until `just detector-setup` has run.
 
 | Clip | Strongest YAMNet class | Bark score |

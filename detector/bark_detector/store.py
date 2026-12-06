@@ -1,6 +1,9 @@
 """SQLite storage. Every call opens its own short connection, so the audio thread and the
 web threads never share one; WAL mode lets reads run alongside writes."""
+import hashlib
+import secrets
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -35,7 +38,17 @@ CREATE TABLE IF NOT EXISTS settings (  -- values edited in the dashboard
   key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to
   value  TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS access_codes (  -- one per person, managed with `bark_detector codes`
+  name        TEXT PRIMARY KEY,
+  hash        TEXT NOT NULL UNIQUE,  -- SHA-256 of the code, so a copied database reveals no working code
+  created_at  REAL NOT NULL
+);
 '''
+
+
+def _hash(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
 
 
 class Store:
@@ -97,3 +110,27 @@ class Store:
         with self._db() as db:
             db.executemany('INSERT INTO settings (key, value) VALUES (?, ?)'
                            ' ON CONFLICT(key) DO UPDATE SET value = excluded.value', values.items())
+
+    def add_code(self, name: str) -> str:
+        """A new random 128-bit code for name; only its hash is kept. ValueError if name already has one."""
+        code = secrets.token_urlsafe(16)
+        try:
+            with self._db() as db:
+                db.execute('INSERT INTO access_codes (name, hash, created_at) VALUES (?, ?, ?)',
+                           (name, _hash(code), time.time()))
+        except sqlite3.IntegrityError:
+            raise ValueError(f'{name} already has a code') from None
+        return code
+
+    def codes(self) -> list[dict]:
+        """Names and creation times, oldest first (never the codes)."""
+        with self._db() as db:
+            return [dict(r) for r in db.execute('SELECT name, created_at FROM access_codes ORDER BY created_at')]
+
+    def remove_code(self, name: str) -> bool:
+        with self._db() as db:
+            return db.execute('DELETE FROM access_codes WHERE name = ?', (name,)).rowcount > 0
+
+    def code_ok(self, code: str) -> bool:
+        with self._db() as db:
+            return db.execute('SELECT 1 FROM access_codes WHERE hash = ?', (_hash(code),)).fetchone() is not None

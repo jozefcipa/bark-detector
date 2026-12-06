@@ -24,6 +24,7 @@ just install && just dev        # dashboard + mock API at http://localhost:5173
 
 just provision                  # configure the Pi with Ansible
 just deploy                     # ship the detector to the Pi
+just codes add <name>           # dashboard access code for one person (also: codes list, codes rm <name>)
 ```
 
 ---
@@ -167,4 +168,4 @@ React + TypeScript + Vite in `dashboard/`, served by the detector at `http://<pi
 | `/history` | a day's timeline, a month calendar shaded by number of episodes, that day's episodes |
 | `/settings` | quiet hours, appearance (system / light / dark), language (English, Slovak) |
 
-`just dev` runs the UI against a fake API (fake history, a fake dog that barks 20 s out of every 90 s). Against the real detector on your laptop: `just detect` in one terminal, `cd dashboard && npx vite` in another. Against the Pi: `cd dashboard && API_URL=http://bark-detector:8080 npx vite`.
+`just dev` runs the UI against a fake API (fake history, a fake dog that barks 20 s out of every 90 s); its access code is `dev`. The real detector asks everyone for a code from `just codes add <name>`, on your laptop too (`just detect codes add me`). Against the real detector on your laptop: `just detect` in one terminal, `cd dashboard && npx vite` in another. Against the Pi: `cd dashboard && API_URL=http://bark-detector:8080 npx vite`.
