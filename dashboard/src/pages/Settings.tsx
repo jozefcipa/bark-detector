@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useControls, useLiveState, type Settings } from '../api'
-import { QueryError } from '../components'
+import { InstallHint, QueryError } from '../components'
 import { languages } from '../i18n'
 import { getTheme, setTheme, themes } from '../theme'
 
@@ -116,6 +116,7 @@ export function SettingsPage() {
         <div className='settings-col'>
           <ThemePicker />
           <LanguagePicker />
+          <InstallHint />
         </div>
       </div>
     </section>

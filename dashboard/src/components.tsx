@@ -30,6 +30,7 @@ export function Layout() {
         )}
       </header>
       <main>
+        {!locked && <InstallHint banner />}
         {locked ? <Login /> : <Outlet />}
       </main>
       <Footer />
@@ -233,5 +234,57 @@ export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTable
         ))}
       </tbody>
     </table>
+  )
+}
+
+// Phone OS for the install instructions; null on desktops and inside the installed app
+function installPlatform(): 'ios' | 'android' | null {
+  if (matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone) {
+    return null
+  }
+  const ua = navigator.userAgent
+  // iPadOS reports itself as a Mac: touch gives it away
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+    return 'ios'
+  }
+  if (/Android/.test(ua)) {
+    return 'android'
+  }
+  return null
+}
+
+const INSTALL_DISMISSED = 'install-hint-dismissed'
+
+// How to add the dashboard to the home screen: a dismissible banner on every page, a permanent card in Settings
+export function InstallHint({ banner = false }: { banner?: boolean }) {
+  const { t } = useTranslation()
+  const [dismissed, setDismissed] = useState(() => banner && localStorage.getItem(INSTALL_DISMISSED) !== null)
+  const platform = installPlatform()
+  if (!platform || dismissed) {
+    return null
+  }
+  if (!banner) {
+    return (
+      <div className='card'>
+        <h2>{t('install.title')}</h2>
+        <p className='hint'>{t(`install.${platform}`)}</p>
+      </div>
+    )
+  }
+  return (
+    <aside className='install-banner' aria-label={t('install.title')}>
+      <p><strong>{t('install.title')}</strong> {t(`install.${platform}`)}</p>
+      <button
+        type='button'
+        className='icon-btn'
+        aria-label={t('install.dismiss')}
+        onClick={() => {
+          localStorage.setItem(INSTALL_DISMISSED, '1')
+          setDismissed(true)
+        }}
+      >
+        ✕
+      </button>
+    </aside>
   )
 }

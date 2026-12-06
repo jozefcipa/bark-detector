@@ -1013,3 +1013,28 @@ a.cal-day:hover {
     display: none;
   }
 }
+
+/* Install hint (phones, outside the installed app) */
+.install-banner {
+  display: flex;
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.install-banner p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.install-banner strong {
+  color: var(--ink);
+}
+
+.install-banner .icon-btn {
+  flex-shrink: 0;
+}

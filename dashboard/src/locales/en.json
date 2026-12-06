@@ -110,5 +110,11 @@
     "code": "Access code",
     "submit": "Continue",
     "wrong": "That code doesn't work."
+  },
+  "install": {
+    "title": "Install the app",
+    "ios": "Tap Share in Safari, then Add to Home Screen. Bark Detector then opens full screen like an app.",
+    "android": "Open the Chrome menu (⋮), then Install app or Add to Home screen. Bark Detector then opens full screen like an app.",
+    "dismiss": "Dismiss"
   }
 }
