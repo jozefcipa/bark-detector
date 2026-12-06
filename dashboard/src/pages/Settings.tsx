@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useControls, useLiveState, type Settings } from '../api'
+import { useControls, useLiveState, type QuietHours, type Timing } from '../api'
 import { InstallHint, QueryError } from '../components'
 import { languages } from '../i18n'
 import { getTheme, setTheme, themes } from '../theme'
 
-function QuietHoursForm({ initial }: { initial: Settings }) {
+function QuietHoursForm({ initial }: { initial: QuietHours }) {
   const { t } = useTranslation()
   const [form, setForm] = useState(initial)
   const { settings } = useControls()
@@ -33,6 +33,67 @@ function QuietHoursForm({ initial }: { initial: Settings }) {
         <button className='btn primary' type='submit' disabled={settings.isPending}>{t('settings.save')}</button>
         <span role='status'>
           {settings.isSuccess && t('settings.saved')}
+          {settings.isError && <span className='error-text'>{t('settings.notSaved', { message: settings.error.message })}</span>}
+        </span>
+      </div>
+    </form>
+  )
+}
+
+type SliderProps = { label: string, hint: string, min: number, max: number, step: number, value: number, onChange: (v: number) => void }
+
+function Slider({ label, hint, min, max, step, value, onChange }: SliderProps) {
+  const { t } = useTranslation()
+  const text = t('settings.seconds', { count: value })
+  return (
+    <label className='range'>
+      <span className='range-label'>{label}</span>
+      <span className='range-row'>
+        <input type='range' min={min} max={max} step={step} value={value} aria-valuetext={text} onChange={(e) => onChange(Number(e.target.value))} />
+        <output>{text}</output>
+      </span>
+      <span className='range-hint'>{hint}</span>
+    </label>
+  )
+}
+
+// Limits match TIMING in web.py
+function TimingForm({ initial }: { initial: Timing }) {
+  const { t } = useTranslation()
+  const [form, setForm] = useState(initial)
+  const { settings } = useControls()
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    settings.mutate(form)
+  }
+
+  return (
+    <form className='card' onSubmit={submit} role='group' aria-labelledby='timing-title'>
+      <h2 id='timing-title'>{t('settings.timing')}</h2>
+      <p className='hint'>{t('settings.timingHint')}</p>
+      <Slider
+        label={t('settings.relayDelay')}
+        hint={t('settings.relayDelayHint')}
+        min={0}
+        max={30}
+        step={1}
+        value={form.relay_delay_s}
+        onChange={(v) => setForm({ ...form, relay_delay_s: v })}
+      />
+      <Slider
+        label={t('settings.barkGap')}
+        hint={t('settings.barkGapHint')}
+        min={1}
+        max={10}
+        step={0.5}
+        value={form.bark_gap_s}
+        onChange={(v) => setForm({ ...form, bark_gap_s: v })}
+      />
+      <div className='form-actions'>
+        <button className='btn primary' type='submit' disabled={settings.isPending}>{t('settings.saveDelay')}</button>
+        <span role='status'>
+          {settings.isSuccess && t('settings.delaySaved')}
           {settings.isError && <span className='error-text'>{t('settings.notSaved', { message: settings.error.message })}</span>}
         </span>
       </div>
@@ -111,7 +172,12 @@ export function SettingsPage() {
         <div className='settings-col'>
           {state.isError && <QueryError error={state.error} />}
           {!state.data && !state.isError && <p className='notice'>{t('settings.loading')}</p>}
-          {state.data && <QuietHoursForm initial={{ quiet_from: state.data.quiet_from, quiet_to: state.data.quiet_to }} />}
+          {state.data && (
+            <>
+              <QuietHoursForm initial={{ quiet_from: state.data.quiet_from, quiet_to: state.data.quiet_to }} />
+              <TimingForm initial={{ relay_delay_s: state.data.relay_delay_s, bark_gap_s: state.data.bark_gap_s }} />
+            </>
+          )}
         </div>
         <div className='settings-col'>
           <ThemePicker />

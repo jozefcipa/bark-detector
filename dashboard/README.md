@@ -8,15 +8,15 @@ React + TypeScript + Vite. The detector serves the built dashboard and its JSON 
 |---|---|
 | `/` Live | animated dog, status, relay on/off, bark probability, **Stop relay**, **Test relay**, **Quiet mode**, last-24 h timeline, recent episodes |
 | `/history` | a day's timeline, a month calendar shaded by number of episodes, that day's episodes |
-| `/settings` | quiet hours, appearance (system / light / dark), language (English, Slovak) |
+| `/settings` | quiet hours, relay timing (delay, longest pause), appearance (system / light / dark), language (English, Slovak) |
 
 ## Relay and quiet mode
 
-The relay is on while an episode lasts, unless quiet mode is on or Stop relay was pressed during it. Test turns it on regardless.
+The relay is on while an episode lasts, once it has lasted the relay delay, unless quiet mode is on or Stop relay was pressed during it. Test turns it on regardless.
 
 | Control | Behaviour |
 |---|---|
-| **Episode** | Relay turns on at the first hit and **stays on for the whole episode**, until 3 s of calm (or the 10 min limit). |
+| **Episode** | Barks with pauses of up to the **longest pause** (3 s of silence by default, 1 to 10 s in Settings) between them are one episode. The relay turns on once the episode has gone on for the **relay delay** (5 s by default, 0 to 30 s), then **stays on for the rest of the episode**, until a longer silence (or the 10 min limit). Shorter episodes leave it off and show as "Off, too short". Example: 1 s bark, 3 s silence, 2 s bark = one 6 s episode, so the relay turns on. |
 | **Stop relay** | Turns the relay off right away and keeps it off **for the rest of the current episode**. Detection and recording carry on; the next episode turns it on again. Ignored while the relay is off or a test is running. |
 | **Quiet mode** | While quiet, the relay never turns on. Detection and recording carry on; episodes are saved with `quiet = 1` and shown greyed out. |
 | **Nightly schedule** | Quiet between `quiet_from` and `quiet_to` (default 22:00–07:00, may cross midnight), in the Pi's local time. Set in Settings. |

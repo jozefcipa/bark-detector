@@ -1,6 +1,6 @@
 # Testing phase
 
-A few days of real use on the Pi to calibrate `threshold`, `rms_floor`, `calm_s` and `min_hits` (step 6 in `NEXT_STEPS.md`). Delete this file once calibration is done.
+A few days of real use on the Pi to calibrate `threshold`, `rms_floor` and `min_hits` (the longest pause between barks is a dashboard setting) (step 6 in `NEXT_STEPS.md`). Delete this file once calibration is done.
 
 ## Setup at the start
 
@@ -8,7 +8,7 @@ A few days of real use on the Pi to calibrate `threshold`, `rms_floor`, `calm_s`
 - Mic: the Mozos LAVMIC1 lavalier (4-pole) through a headset splitter into the Vention card's pink jack. Gain `mic_capture_volume: 35` (the maximum).
 - Status LED + resistor on GPIO14 (physical pin 8, GND on pin 6): 3 blinks when the service starts, then 1 every 30 s, so a glance shows it's alive (`led_heartbeat_s`); fast blinking while an episode is open (from its 2nd hit).
 - Relay: GPIO26 (physical pin 37, GND on pin 39), nothing wired yet; `pinctrl get 26` shows its state.
-- `ansible/group_vars/all.yml`: `detector_threshold: 0.5`, `detector_rms_floor: 0.001`, `detector_calm_s: 3.0`, `detector_min_hits: 2`, `detector_verbose: true`.
+- `ansible/group_vars/all.yml`: `detector_threshold: 0.5`, `detector_rms_floor: 0.001`, `detector_min_hits: 2`, `detector_verbose: true`.
 
 ### What the bench tests showed
 
@@ -63,7 +63,7 @@ Hand over the log and the notes. The analysis looks at:
 
 - real barks: their scores, and whether they cleared `threshold` and the `rms_floor` gate;
 - false hits: their top classes (candidates for exclusion classes later);
-- episodes split by pauses or dropped by `min_hits` (tune `calm_s`, `min_hits`);
+- episodes split by pauses or dropped by `min_hits` (tune the longest pause in Settings, `min_hits`);
 - inference time against N1 (< 50 % of one core): at 2 windows a second, 100 ms average is ~20 % of a core when nothing is gated. RAM and CPU time: `ssh bark systemctl status bark-detector`.
 
 ## End

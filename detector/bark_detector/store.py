@@ -11,8 +11,8 @@ from pathlib import Path
 
 from .episodes import Episode
 
-# Until quiet hours are first saved in the dashboard
-DEFAULT_SETTINGS = {'quiet_from': '22:00', 'quiet_to': '07:00'}
+# Until first saved in the dashboard
+DEFAULT_SETTINGS = {'quiet_from': '22:00', 'quiet_to': '07:00', 'relay_delay_s': '5', 'bark_gap_s': '3'}
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS episodes (
@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS episodes (
   hits         INTEGER NOT NULL,
   peak_score   REAL NOT NULL,
   quiet        INTEGER NOT NULL,       -- 1 if quiet mode was on at any point
-  relay_stopped INTEGER NOT NULL       -- 1 if Stop relay was pressed during it
+  relay_stopped INTEGER NOT NULL,      -- 1 if Stop relay was pressed during it
+  relay_delayed INTEGER NOT NULL DEFAULT 0  -- 1 if it ended before barking for relay_delay_s
 );
 CREATE INDEX IF NOT EXISTS episodes_start ON episodes(start_ts);
 
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS hits (
 CREATE INDEX IF NOT EXISTS hits_ts ON hits(ts);
 
 CREATE TABLE IF NOT EXISTS settings (  -- values edited in the dashboard
-  key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to
+  key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to, relay_delay_s, bark_gap_s
   value  TEXT NOT NULL
 );
 
@@ -58,6 +59,8 @@ class Store:
         with self._db() as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.executescript(SCHEMA)
+            if 'relay_delayed' not in {r['name'] for r in db.execute('PRAGMA table_info(episodes)')}:
+                db.execute('ALTER TABLE episodes ADD COLUMN relay_delayed INTEGER NOT NULL DEFAULT 0')
 
     @contextmanager
     def _db(self) -> Iterator[sqlite3.Connection]:
@@ -69,12 +72,12 @@ class Store:
         finally:
             db.close()
 
-    def save_episode(self, ep: Episode, quiet: bool, relay_stopped: bool) -> int:
+    def save_episode(self, ep: Episode, quiet: bool, relay_stopped: bool, relay_delayed: bool = False) -> int:
         with self._db() as db:
             cur = db.execute(
-                'INSERT INTO episodes (start_ts, end_ts, duration_s, hits, peak_score, quiet, relay_stopped)'
-                ' VALUES (?, ?, ?, ?, ?, ?, ?)',
-                (ep.start, ep.end, ep.duration, len(ep.hits), ep.peak, quiet, relay_stopped))
+                'INSERT INTO episodes (start_ts, end_ts, duration_s, hits, peak_score, quiet, relay_stopped,'
+                ' relay_delayed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                (ep.start, ep.end, ep.duration, len(ep.hits), ep.peak, quiet, relay_stopped, relay_delayed))
             db.executemany('INSERT INTO hits (ts, score, episode_id) VALUES (?, ?, ?)',
                            [(ts, score, cur.lastrowid) for ts, score in ep.hits])
             return cur.lastrowid
@@ -84,7 +87,7 @@ class Store:
         with self._db() as db:
             rows = db.execute('SELECT * FROM episodes WHERE end_ts > ? AND start_ts < ? ORDER BY start_ts',
                               (start, end)).fetchall()
-        return [dict(r) | {'quiet': bool(r['quiet']), 'relay_stopped': bool(r['relay_stopped'])} for r in rows]
+        return [dict(r) | {k: bool(r[k]) for k in ('quiet', 'relay_stopped', 'relay_delayed')} for r in rows]
 
     def stats(self, first: date, last: date) -> list[dict]:
         """Per local day, first..last inclusive: episode count and total barking seconds (by start time)."""

@@ -10,7 +10,10 @@ function status(t: TFunction, s: State, last: Episode | undefined): [string, str
     return [t('live.testingTitle'), t('live.testingDetail')]
   }
   if (s.barking && s.episode_start !== null) {
-    const relay = t(s.relay_on ? 'live.relayOn' : s.quiet ? 'live.relayQuiet' : 'live.relayStopped')
+    const relay = s.relay_on ? t('live.relayOn')
+      : s.quiet ? t('live.relayQuiet')
+      : s.relay_stopped ? t('live.relayStopped')
+      : t('live.relayDelayed', { count: s.relay_delay_s })
     return [t('live.barkingTitle'), `${t('live.startedAt', { time: fmtTime(s.episode_start) })} ${relay}`]
   }
   return [t('live.quietTitle'), last
@@ -44,7 +47,7 @@ export function LivePage() {
   // The ongoing episode isn't in the database yet, draw it from the live state
   const now = nowTs()
   const ongoing: Episode[] = s.barking && s.episode_start !== null
-    ? [{ id: -1, start_ts: s.episode_start, end_ts: now, duration_s: now - s.episode_start, hits: 0, peak_score: s.score, quiet: s.quiet, relay_stopped: s.relay_stopped }]
+    ? [{ id: -1, start_ts: s.episode_start, end_ts: now, duration_s: now - s.episode_start, hits: 0, peak_score: s.score, quiet: s.quiet, relay_stopped: s.relay_stopped, relay_delayed: s.relay_delayed }]
     : []
   const mood: DogMood = s.barking ? 'barking' : s.quiet ? 'sleeping' : 'idle'
   const [title, detail] = status(t, s, last)

@@ -16,6 +16,7 @@ from .store import Store
 
 log = logging.getLogger('bark_detector')
 HM = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
+TIMING = {'relay_delay_s': (0, 30), 'bark_gap_s': (1, 10)}  # dashboard sliders: (min, max) seconds
 MAX_DAYS = 366
 COOKIE = 'code'
 COOKIE_MAX_AGE = 60 * 86400  # slides: every authenticated response renews it
@@ -102,12 +103,27 @@ def create_app(static: str, alert: Alert, store: Store, build: dict | None = Non
 
     @app.put('/api/settings')
     def settings():
+        # quiet hours, timing values, or both
         body = request.get_json(silent=True) or {}
+        timing = {k: body[k] for k in TIMING if k in body}
+        if not timing and 'quiet_from' not in body:
+            return {'error': f'Body needs quiet_from and quiet_to, or one of {", ".join(TIMING)}'}, 400
+        for k, v in timing.items():
+            lo, hi = TIMING[k]
+            if not (type(v) in (int, float) and lo <= v <= hi):
+                return {'error': f'{k} must be {lo} to {hi} seconds'}, 400
         qf, qt = body.get('quiet_from'), body.get('quiet_to')
-        if not (isinstance(qf, str) and isinstance(qt, str) and HM.match(qf) and HM.match(qt)):
+        if ('quiet_from' in body or 'quiet_to' in body) and not (
+                isinstance(qf, str) and isinstance(qt, str) and HM.match(qf) and HM.match(qt)):
             return {'error': 'quiet_from and quiet_to must be HH:MM'}, 400
-        store.set_settings({'quiet_from': qf, 'quiet_to': qt})
-        return alert.set_schedule(qf, qt)
+        state = None
+        if timing:
+            store.set_settings({k: str(v) for k, v in timing.items()})
+            state = alert.set_timing(**timing)
+        if qf:
+            store.set_settings({'quiet_from': qf, 'quiet_to': qt})
+            state = alert.set_schedule(qf, qt)
+        return state
 
     @app.get('/', defaults={'path': ''})
     @app.get('/<path:path>')

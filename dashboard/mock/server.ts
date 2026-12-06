@@ -12,7 +12,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const CODE = 'dev'
 const COOKIE_MAX_AGE = 60 * DAY
 
-const settings = { quiet_from: '22:00', quiet_to: '07:00' }
+const settings = { quiet_from: '22:00', quiet_to: '07:00', relay_delay_s: 5, bark_gap_s: 3 }
+const TIMING = { relay_delay_s: [0, 30], bark_gap_s: [1, 10] } as const  // (min, max) seconds, like web.py
 const info: Info = { commit: 'mock', started_at: nowTs() }
 let override: boolean | null = null
 let overrideUntil = 0
@@ -42,6 +43,7 @@ for (let t = nowTs() - 90 * DAY; t < nowTs() - 300; t += 600 + Math.random() * 6
     peak_score: 0.5 + Math.random() * 0.48,
     quiet: inSchedule(t),
     relay_stopped: Math.random() < 0.06,
+    relay_delayed: duration < settings.relay_delay_s,
   })
 }
 
@@ -56,6 +58,7 @@ function state(): State {
   const barking = cycle < 20
   const episodeStart = barking ? t - cycle : null
   const relayStopped = episodeStart !== null && stoppedEpisode === episodeStart
+  const relayDelayed = barking && cycle < settings.relay_delay_s
   const testActive = t < testUntil
   // A manual override lasts until the next boundary, after which the schedule keeps the same
   // state until the boundary after that, so the visible state flips at b[1]
@@ -64,8 +67,9 @@ function state(): State {
     barking,
     episode_start: episodeStart,
     score: barking ? 0.6 + Math.random() * 0.35 : Math.random() * 0.15,
-    relay_on: testActive || (barking && !quiet && !relayStopped),
+    relay_on: testActive || (barking && !relayDelayed && !quiet && !relayStopped),
     relay_stopped: relayStopped,
+    relay_delayed: relayDelayed,
     test_active: testActive,
     quiet,
     quiet_reason: override !== null ? 'manual' : scheduled ? 'schedule' : null,
@@ -170,12 +174,30 @@ createServer(async (req, res) => {
     return send(200, state())
   }
   if (route === 'PUT /api/settings') {
-    const { quiet_from, quiet_to } = await readBody(req)
-    if (typeof quiet_from !== 'string' || typeof quiet_to !== 'string' || !HM.test(quiet_from) || !HM.test(quiet_to)) {
+    // quiet hours, timing values, or both
+    const body = await readBody(req)
+    const { quiet_from, quiet_to } = body
+    const timing = Object.entries(TIMING).filter(([k]) => k in body)
+    if (timing.length === 0 && !('quiet_from' in body)) {
+      return send(400, { error: `Body needs quiet_from and quiet_to, or one of ${Object.keys(TIMING).join(', ')}` })
+    }
+    for (const [k, [lo, hi]] of timing) {
+      const v = body[k]
+      if (typeof v !== 'number' || v < lo || v > hi) {
+        return send(400, { error: `${k} must be ${lo} to ${hi} seconds` })
+      }
+    }
+    const quietSent = 'quiet_from' in body || 'quiet_to' in body
+    if (quietSent && (typeof quiet_from !== 'string' || typeof quiet_to !== 'string' || !HM.test(quiet_from) || !HM.test(quiet_to))) {
       return send(400, { error: 'quiet_from and quiet_to must be HH:MM' })
     }
-    Object.assign(settings, { quiet_from, quiet_to })
-    override = null
+    for (const [k] of timing) {
+      settings[k as keyof typeof TIMING] = body[k] as number
+    }
+    if (quietSent) {
+      Object.assign(settings, { quiet_from, quiet_to })
+      override = null
+    }
     return send(200, state())
   }
   send(404, { error: `No route for ${route}` })

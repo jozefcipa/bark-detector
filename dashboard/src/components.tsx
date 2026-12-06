@@ -212,7 +212,8 @@ export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTable
   if (episodes.length === 0) {
     return <p className='notice'>{empty}</p>
   }
-  const outcome = (e: Episode) => t(e.quiet ? 'table.relayQuiet' : e.relay_stopped ? 'table.relayStopped' : 'table.relayOn')
+  const outcome = (e: Episode) =>
+    t(e.quiet ? 'table.relayQuiet' : e.relay_stopped ? 'table.relayStopped' : e.relay_delayed ? 'table.relayDelayed' : 'table.relayOn')
   return (
     <table className='episodes'>
       <thead>
@@ -229,7 +230,7 @@ export function EpisodeTable({ episodes, empty, timeOnly = false }: EpisodeTable
             <td>{timeOnly ? fmtTime(e.start_ts) : fmtWhen(e.start_ts)}</td>
             <td>{fmtDuration(e.duration_s)}</td>
             <td>{fmtPercent(e.peak_score)}</td>
-            <td className={e.quiet || e.relay_stopped ? 'muted' : undefined}>{outcome(e)}</td>
+            <td className={e.quiet || e.relay_stopped || e.relay_delayed ? 'muted' : undefined}>{outcome(e)}</td>
           </tr>
         ))}
       </tbody>

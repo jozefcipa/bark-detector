@@ -92,13 +92,14 @@ def listen(cfg: dict) -> None:
     model = load_model(cfg)
     threshold = cfg['model']['threshold']
     rms_floor = cfg['audio']['rms_floor']
-    tracker = EpisodeTracker(window_s=WINDOW_S, **cfg['episodes'])
     stats = Stats()
 
     store = Store(cfg['storage']['db'])
     rc = cfg['relay']
-    s = store.settings()  # quiet hours are set in the dashboard
-    alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'])
+    s = store.settings()  # quiet hours and relay timing are set in the dashboard
+    alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'],
+                  float(s['relay_delay_s']), float(s['bark_gap_s']))
+    tracker = EpisodeTracker(window_s=WINDOW_S, **cfg['episodes'] | {'calm_s': 0})
     lc = cfg['led']
     led = Led(lc['pin'], lc['active_high'], lc['heartbeat_s'])
     wc = cfg['web']
@@ -109,10 +110,13 @@ def listen(cfg: dict) -> None:
         log.info('listening on %s, threshold %.2f, rms floor %.3f', device or 'default input', threshold, rms_floor)
         for ts, window in sliding_windows(stream):
             score = score_window(model, window, rms_floor, stats)
+            # hits are window starts: a pause of bark_gap_s silence means that much after the last hit window
+            tracker.calm_s = alert.bark_gap_s + WINDOW_S
             if ep := track(tracker, ts, score, threshold):
                 # flags still describe the closed episode: alert.update() below resets them on the next start
                 store.save_episode(ep, *alert.episode_flags())
-            alert.update(score, tracker.current.start if tracker.current else None)
+            cur = tracker.current
+            alert.update(score, cur.start if cur else None, cur.last_hit + WINDOW_S - cur.start if cur else 0.0)
             # from min_hits on, like a kept episode: a single stray hit doesn't set it blinking
-            led.barking = tracker.current is not None and len(tracker.current.hits) >= tracker.min_hits
+            led.barking = cur is not None and len(cur.hits) >= tracker.min_hits
             stats.maybe_report()

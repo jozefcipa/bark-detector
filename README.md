@@ -1,6 +1,6 @@
 # Bark Detector
 
-A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises dog barks with Google's pretrained YAMNet sound classifier. Each bout of barking becomes an **episode** with a start, an end and a duration. While an episode lasts, a GPIO pin drives a relay. Episodes are stored in SQLite, and a dashboard shows when the dog barked and for how long, with controls to stop the relay, enable quiet mode (automatic every night) and test it.
+A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises dog barks with Google's pretrained YAMNet sound classifier. Each bout of barking becomes an **episode** with a start, an end and a duration. Once an episode has gone on for a few seconds (5 s by default), a GPIO pin drives a relay until it ends. Episodes are stored in SQLite, and a dashboard shows when the dog barked and for how long, with controls to stop the relay, enable quiet mode (automatic every night) and test it.
 
 > **Status.** Working on a laptop: the whole detector (mic → YAMNet → episodes → relay + SQLite + dashboard API), tested against real recordings. Working on the Pi: provisioning (Ansible), the audio device and the `app` role that deploys the detector as a systemd service (not yet run on the Pi). Still to do: a working mic on the Pi, calibration and wiring the relay. See [NEXT_STEPS.md](NEXT_STEPS.md).
 
@@ -102,13 +102,13 @@ Hits are noisy: a dog barks, pauses, barks again, and one window in a run of bar
 
 - **Idle + hit** → an episode starts at this window's `ts`.
 - **Barking + hit** → extend it: remember the time of this hit, keep its score.
-- **Barking, no hit for `calm_s`** (3 s) → close it. It ends at the last hit + 0.975 s (the end of that window).
+- **Barking, no hit for the bark gap** (3 s of silence by default, set in the dashboard; internally `calm_s` = gap + one window, since hits are window starts) → close it. It ends at the last hit + 0.975 s (the end of that window).
 - **Fewer than `min_hits`** (2) when it closes → dropped as a probable false positive.
 - **Longer than `max_episode_s`** (10 min) → force-closed, so a relay driven by it can't stay on forever.
 
-Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. When it closes, `listen.py` saves it to SQLite together with two flags from `Alert` (was it quiet, was Stop relay pressed). After every window, `Alert` gets the latest score and whether an episode is open.
+Each kept episode has a start, end, duration, list of hits (`ts`, score) and peak score. When it closes, `listen.py` saves it to SQLite together with three flags from `Alert` (was it quiet, was Stop relay pressed, did it end before the relay delay). After every window, `Alert` gets the latest score, whether an episode is open and how long it has barked.
 
-Latency from bark to "episode start" and relay on is at most one hop plus inference: **under a second**.
+Latency from bark to "episode start" is at most one hop plus inference: **under a second**. The relay then waits for the relay delay.
 
 ---
 

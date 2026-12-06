@@ -12,6 +12,7 @@ try:
     import numpy as np
     from bark_detector.episodes import EpisodeTracker
     from bark_detector.model import HOP, SAMPLE_RATE, WINDOW, WINDOW_S, Yamnet
+    from bark_detector.store import DEFAULT_SETTINGS
     ready = (ROOT / 'models' / 'yamnet.tflite').exists()
 except ImportError:
     ready = False
@@ -31,7 +32,8 @@ class TestFixtures(unittest.TestCase):
         with wave.open(str(FIXTURES / f'{name}.wav')) as w:
             audio = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
         threshold = self.cfg['model']['threshold']
-        tracker = EpisodeTracker(window_s=WINDOW_S, **self.cfg['episodes'])
+        gap = float(DEFAULT_SETTINGS['bark_gap_s'])  # the dashboard default
+        tracker = EpisodeTracker(window_s=WINDOW_S, calm_s=gap + WINDOW_S, **self.cfg['episodes'])
         episodes, hits = [], 0
         t = 0.0
         for start in range(0, len(audio) - WINDOW + 1, HOP):

@@ -12,8 +12,7 @@ bark_classes = ['Bark', 'Bow-wow', 'Yip']
 threshold = {{ detector_threshold }}
 threads = 2
 
-[episodes]
-calm_s = {{ detector_calm_s }}
+[episodes]  # the pause between barks (bark_gap_s) is set in the dashboard
 min_hits = {{ detector_min_hits }}
 max_episode_s = {{ detector_max_episode_s }}
 

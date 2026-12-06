@@ -1014,27 +1014,36 @@ a.cal-day:hover {
   }
 }
 
-/* Install hint (phones, outside the installed app) */
-.install-banner {
-  display: flex;
-  align-items: start;
-  gap: 1rem;
-  margin-top: 1.5rem;
-  padding: 1rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+.range {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 1rem;
 }
 
-.install-banner p {
-  margin: 0;
+.range-label {
+  font-size: var(--step--1);
+  font-weight: 600;
   color: var(--muted);
 }
 
-.install-banner strong {
-  color: var(--ink);
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
-.install-banner .icon-btn {
-  flex-shrink: 0;
+.range input {
+  flex: 1;
+  accent-color: var(--bark);
+}
+
+.range output {
+  min-width: 6.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-hint {
+  font-size: var(--step--1);
+  color: var(--muted);
 }

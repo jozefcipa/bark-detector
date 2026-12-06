@@ -9,12 +9,15 @@ export type State = {
   score: number                     // latest bark score, 0..1
   relay_on: boolean
   relay_stopped: boolean              // Stop relay pressed during the ongoing episode
+  relay_delayed: boolean              // the ongoing episode hasn't barked for relay_delay_s yet
   test_active: boolean
   quiet: boolean
   quiet_reason: 'schedule' | 'manual' | null
   quiet_until: number | null        // when `quiet` flips next, null if never
   quiet_from: string                // 'HH:MM'
   quiet_to: string
+  relay_delay_s: number             // barking must last this long before the relay turns on
+  bark_gap_s: number                // longest pause between barks within one episode
 }
 
 export type Episode = {
@@ -26,11 +29,14 @@ export type Episode = {
   peak_score: number
   quiet: boolean
   relay_stopped: boolean
+  relay_delayed: boolean            // ended before barking for relay_delay_s, so the relay stayed off
 }
 
 export type EpisodesResponse = { from: number, to: number, episodes: Episode[] }
 export type DayStat = { date: string, episodes: number, barking_s: number }
-export type Settings = { quiet_from: string, quiet_to: string }
+export type QuietHours = { quiet_from: string, quiet_to: string }
+export type Timing = { relay_delay_s: number, bark_gap_s: number }
+export type Settings = QuietHours | Timing
 // The deployed commit (null when not deployed by Ansible) and when the detector started
 export type Info = { commit: string | null, started_at: number }
 

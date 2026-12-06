@@ -43,6 +43,12 @@ class TestEpisodes(unittest.TestCase):
         self.assertEqual(len(eps), 1)
         self.assertEqual(len(eps[0].hits), 2)
 
+    def test_bark_gap_of_silence_keeps_one_episode(self):
+        # 1 s bark, 3 s silence, 2 s bark with bark_gap_s = 3 (calm_s = gap + window, as listen.py sets it):
+        # one episode that lasts long enough for a 5 s relay delay
+        [ep] = run([True] * 2 + [False] * 6 + [True] * 3 + [False] * 10, calm_s=3 + W)
+        self.assertGreaterEqual(ep.duration, 5)
+
     def test_closes_after_calm_then_new_episode(self):
         eps = run([True, True] + [False] * 6 + [True, True] + [False] * 6)
         self.assertEqual([e.start for e in eps], [0.0, 4.0])
@@ -114,11 +120,30 @@ class TestAlert(unittest.TestCase):
         self.assertTrue(s['relay_stopped'])
         self.tick(0.5, start)
         self.assertFalse(self.relay.on)
-        self.assertEqual(self.alert.episode_flags(), (False, True))
+        self.assertEqual(self.alert.episode_flags(), (False, True, False))
         self.tick(5, None)
         self.tick(0.5, self.clock.t)  # next episode turns it on again
         self.assertTrue(self.relay.on)
-        self.assertEqual(self.alert.episode_flags(), (False, False))
+        self.assertEqual(self.alert.episode_flags(), (False, False, False))
+
+    def test_relay_waits_for_the_delay(self):
+        self.alert.set_timing(relay_delay_s=5)
+        start = self.clock.t
+        self.alert.update(0.9, start, 4.5)  # barked for 4.5 s: not yet
+        self.assertFalse(self.relay.on)
+        self.assertTrue(self.alert.state()['relay_delayed'])
+        self.clock.t += 2
+        self.alert.update(0.0, start, 4.5)  # a pause: time without barking doesn't count
+        self.assertFalse(self.relay.on)
+        self.alert.update(0.9, start, 5)
+        self.assertTrue(self.relay.on)
+        self.alert.update(0.0, start, 5)  # stays on for the rest of the episode
+        self.assertTrue(self.relay.on)
+        self.assertEqual(self.alert.episode_flags(), (False, False, False))
+        self.alert.update(0.9, start + 20, 1)  # a short one after it
+        self.alert.update(0.0, None)
+        self.assertFalse(self.relay.on)
+        self.assertEqual(self.alert.episode_flags(), (False, False, True))
 
     def test_stop_ignored_when_off(self):
         self.assertFalse(self.alert.stop()['relay_stopped'])
@@ -129,7 +154,7 @@ class TestAlert(unittest.TestCase):
         s = self.alert.state()
         self.assertEqual((s['barking'], s['relay_on'], s['quiet'], s['quiet_reason']), (True, False, True, 'schedule'))
         self.assertEqual(s['quiet_until'], at('07:00', 11))
-        self.assertEqual(self.alert.episode_flags(), (True, False))
+        self.assertEqual(self.alert.episode_flags(), (True, False, False))
 
     def test_test_works_in_quiet_mode_then_expires(self):
         self.clock.t = at('23:00')
