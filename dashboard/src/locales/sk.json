@@ -105,9 +105,10 @@
     "themeDark": "Tmavý"
   },
   "footer": {
-    "version": "Verzia {{commit}}",
+    "version": "Verzia",
     "dev": "Vývojová verzia",
-    "uptime": "Beží {{duration}}"
+    "uptime": "Beží {{duration}}",
+    "startedAt": "Beží od {{when}}"
   },
   "login": {
     "title": "Zadajte prístupový kód",

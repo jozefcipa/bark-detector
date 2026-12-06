@@ -13,7 +13,7 @@ const CODE = 'dev'
 const COOKIE_MAX_AGE = 60 * DAY
 
 const settings = { quiet_from: '22:00', quiet_to: '07:00' }
-const info: Info = { commit: 'mock', commit_date: new Date().toISOString(), started_at: nowTs() }
+const info: Info = { commit: 'mock', started_at: nowTs() }
 let override: boolean | null = null
 let overrideUntil = 0
 let stoppedEpisode: number | null = null

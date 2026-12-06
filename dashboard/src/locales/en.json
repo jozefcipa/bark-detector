@@ -99,9 +99,10 @@
     "themeDark": "Dark"
   },
   "footer": {
-    "version": "Version {{commit}}",
+    "version": "Version",
     "dev": "Development build",
-    "uptime": "Running for {{duration}}"
+    "uptime": "Running for {{duration}}",
+    "startedAt": "Running since {{when}}"
   },
   "login": {
     "title": "Enter your access code",

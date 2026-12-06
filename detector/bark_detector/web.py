@@ -26,7 +26,7 @@ def create_app(static: str, alert: Alert, store: Store, build: dict | None = Non
     app = Flask(__name__, static_folder=None)
     app.config['MAX_CONTENT_LENGTH'] = 4096
     static = os.path.abspath(static)
-    info = {'commit': (build or {}).get('commit'), 'commit_date': (build or {}).get('date'), 'started_at': time.time()}
+    info = {'commit': (build or {}).get('commit'), 'started_at': time.time()}
 
     # Access codes: every /api route but login needs a valid code cookie. The app shell stays public.
     @app.before_request

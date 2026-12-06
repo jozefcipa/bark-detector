@@ -39,7 +39,7 @@ class TestApi(unittest.TestCase):
         cls.store = Store(str(root / 'barks.db'))
         cls.alert = Alert(FakeRelay(), '22:00', '07:00')
         cls.server = serve('127.0.0.1', 0, str(root / 'dist'), cls.alert, cls.store,
-                           {'commit': 'abc1234', 'date': '2026-12-05T17:03:00+01:00'})
+                           {'commit': 'abc1234'})
         cls.base = f'http://127.0.0.1:{cls.server.server_port}'
         cls.code = cls.store.add_code('tester')
         cls.cookie = f'code={cls.code}'
@@ -126,7 +126,8 @@ class TestApi(unittest.TestCase):
     def test_info(self):
         status, info = self.call('/api/info')
         self.assertEqual(status, 200)
-        self.assertEqual((info['commit'], info['commit_date']), ('abc1234', '2026-12-05T17:03:00+01:00'))
+        self.assertEqual(set(info), {'commit', 'started_at'})
+        self.assertEqual(info['commit'], 'abc1234')
         self.assertLessEqual(info['started_at'], time.time())
 
     def test_episodes_in_range(self):

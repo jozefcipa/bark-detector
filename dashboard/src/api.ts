@@ -32,7 +32,7 @@ export type EpisodesResponse = { from: number, to: number, episodes: Episode[] }
 export type DayStat = { date: string, episodes: number, barking_s: number }
 export type Settings = { quiet_from: string, quiet_to: string }
 // The deployed commit (null when not deployed by Ansible) and when the detector started
-export type Info = { commit: string | null, commit_date: string | null, started_at: number }
+export type Info = { commit: string | null, started_at: number }
 
 export class ApiError extends Error {
   readonly status: number

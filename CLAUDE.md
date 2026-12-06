@@ -89,7 +89,7 @@ Writes happen only when an episode closes or settings change. Every call opens i
 | Endpoint | |
 |---|---|
 | `POST /api/login` | `{"code": "..."}`: `204` and sets the code as the `code` cookie, `401` for an unknown code |
-| `GET /api/info` | deployed commit and its date (from `[build]` in the config, which the `app` role writes; null on a laptop), detector start time for the uptime |
+| `GET /api/info` | deployed commit (from `[build]` in the config, which the `app` role writes; null on a laptop), detector start time for the uptime |
 | `GET /api/state` | barking?, open episode's start, current bark score, relay on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
 | `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
 | `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per local day: episode count and barking seconds (inclusive, default last 30 days, max 366) |
@@ -123,7 +123,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 
 - **Libraries:** React Router, TanStack Query (polls `/api/state` every 2 s, episodes every 10 s), i18next (English and Slovak, with Slovak plurals), vite-plugin-pwa (installable, app shell works offline, never caches `/api`). No chart or UI library: the timeline, bars and the dog are plain HTML/SVG + CSS.
 - **The dog** (`src/Dog.tsx`) is one SVG with three CSS-driven moods. With reduced motion on, the poses stay and the animations stop.
-- **Footer:** deployed commit, its date and the uptime from `/api/info` (fetched once).
+- **Footer:** deployed commit (a link to it on GitHub) and the uptime, with the start time on hover, from `/api/info` (fetched once).
 - **Themes:** every colour is a CSS `light-dark()` pair. It follows the OS unless forced in Settings. Amber means barking and the relay; indigo means quiet hours.
 
 ## The `app` role

@@ -80,19 +80,33 @@ function Login() {
   )
 }
 
-// Deployed commit and uptime; re-renders with the 2 s state poll in Layout
+const REPO_URL = 'https://github.com/jozefcipa/bark-detector'
+
+// Deployed commit (linked to GitHub) and uptime, start time on hover; re-renders with the 2 s state poll in Layout
 function Footer() {
   const { t } = useTranslation()
   const { data } = useInfo()
   if (!data) {
     return null
   }
-  const committed = data.commit_date ? new Date(data.commit_date) : null
+  const started = new Date(data.started_at * 1000)
   return (
     <footer className='footer'>
-      <span>{data.commit ? t('footer.version', { commit: data.commit }) : t('footer.dev')}</span>
-      {committed && <span>{fmtDay(dateKey(committed), 'short')} {fmtTime(committed.getTime() / 1000)}</span>}
-      <span>{t('footer.uptime', { duration: fmtDuration(nowTs() - data.started_at) })}</span>
+      {data.commit
+        ? (
+            <span>
+              {t('footer.version')}{' '}
+              {/* `git describe --dirty` marks local changes: link the commit underneath */}
+              <a href={`${REPO_URL}/commit/${data.commit.replace(/-dirty$/, '')}`}>{data.commit}</a>
+            </span>
+          )
+        : <span>{t('footer.dev')}</span>}
+      <time
+        dateTime={started.toISOString()}
+        title={t('footer.startedAt', { when: `${fmtDay(dateKey(started), 'short')} ${fmtTime(data.started_at)}` })}
+      >
+        {t('footer.uptime', { duration: fmtDuration(nowTs() - data.started_at) })}
+      </time>
     </footer>
   )
 }
