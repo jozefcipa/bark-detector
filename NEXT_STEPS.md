@@ -5,13 +5,13 @@ Temporary: the remaining plan, moved out of the README as things get built. Dele
 ## Build order
 
 1. **First run on the Pi:** `just provision` (whole playbook, starts `bark-detector.service`). Check:
-   - the service is up and found the mic: `ssh rpi@bark systemctl status bark-detector`, `listening on bark_mic` in the log;
+   - the service is up and found the mic: `ssh bark systemctl status bark-detector`, `listening on bark_mic` in the log;
    - the dashboard at `http://192.168.0.51:8080` (or `http://bark:8080`): the status LED on GPIO14 (pin 8, GND pin 6) blinks 3 times at start, then every 30 s; press Test and the relay pin GPIO26 goes high for 3 s (`pinctrl get 26`, or a second LED on pin 37);
    - **N1**: RAM and CPU in `systemctl status`, inference time in the log's `stats` lines.
 2. **Calibrate** `threshold`, `rms_floor`, `calm_s`, `min_hits` against a few days of real use: see `TESTING_PHASE.md`. The lavalier is the weak spot (a phone at 50 cm reached only 0.41 at max gain): if real barks stay under the threshold, move the mic closer to where the dog barks or get an omnidirectional USB mic. Afterwards `detector_verbose: false` + `just deploy`.
 3. **Relay**: wire the opto-isolated relay module (3.3 V logic) to GPIO26 (pin 37, GND pin 39; VCC per the module), then check with Test whether it's active high; if not, `relay_active_high: false`. Same behaviour: on for the whole episode, 10 min safety limit.
 4. **Remote access** at `https://bark.cipa.haus` as an installable PWA, for selected people only (below). Access codes are in; the route is left.
-5. **Cleanup**: docs still say `ssh bark-detector`, which doesn't resolve here (use `rpi@bark` or add the alias); reserve the Pi's address in the router's DHCP; delete `TESTING_PHASE.md` and this file.
+5. **Cleanup**: reserve the Pi's address in the router's DHCP; delete `TESTING_PHASE.md` and this file.
 
 ## Remote access (`bark.cipa.haus`)
 

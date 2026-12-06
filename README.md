@@ -6,7 +6,7 @@ A Raspberry Pi Zero 2 W listens to a microphone around the clock and recognises 
 
 ![End-to-end flow](docs/architecture.png)
 
-(Source: [`docs/architecture.svg`](docs/architecture.svg). It shows the full design, including the parts in NEXT_STEPS.) Implementation details (API, storage, tests, the `app` role, design decisions) are in [CLAUDE.md](CLAUDE.md).
+(Source: [`docs/architecture.svg`](docs/architecture.svg).)
 
 ---
 
@@ -26,6 +26,8 @@ just provision                  # configure the Pi with Ansible
 just deploy                     # ship the detector to the Pi
 just codes add <name>           # dashboard access code for one person (also: codes list, codes rm <name>)
 ```
+
+The dashboard asks for an access code; the fake API's is `dev`, and `just detect codes add me` makes one for the real detector on your laptop.
 
 ---
 
@@ -110,62 +112,8 @@ Latency from bark to "episode start" and relay on is at most one hop plus infere
 
 ---
 
-## Relay and quiet mode
+## More
 
-The relay is on while an episode lasts, unless quiet mode is on or Stop relay was pressed during it. Test turns it on regardless.
-
-| Control | Behaviour |
-|---|---|
-| **Episode** | Relay turns on at the first hit and **stays on for the whole episode**, until 3 s of calm (or the 10 min limit). |
-| **Stop relay** | Turns the relay off right away and keeps it off **for the rest of the current episode**. Detection and recording carry on; the next episode turns it on again. Ignored while the relay is off or a test is running. |
-| **Quiet mode** | While quiet, the relay never turns on. Detection and recording carry on; episodes are saved with `quiet = 1` and shown greyed out. |
-| **Nightly schedule** | Quiet between `quiet_from` and `quiet_to` (default 22:00–07:00, may cross midnight), in the Pi's local time. Set in the dashboard (Settings). |
-| **Manual quiet toggle** | Flips the current state **until the next schedule boundary**, like a thermostat override. Quiet on at 15:00 lasts until 22:00, where the schedule takes over (and stays quiet until 07:00). Quiet off at 23:00 lasts until 07:00. Toggling back to what the schedule says simply clears the override. |
-| **Test relay** | On for 3 s, then back to the rule. Works in quiet mode. Creates no episode. |
-
-Each saved episode records whether quiet mode was on and whether Stop relay was pressed, so the history answers "why was the relay off at 14:02?".
-
----
-
-## Hardware
-
-- **Raspberry Pi Zero 2 W** (4× Cortex-A53, 512 MB RAM) running Raspberry Pi OS Lite 64-bit (Trixie), 2.5 A power supply.
-- **Vention USB external sound card** (black metal, C-Media chip). USB Audio Class, so no driver: Linux's `snd-usb-audio` handles it. It has **two 3-pole jacks: pink = mic, green = headphones**. ALSA calls it `Device`. Connected through a micro-USB OTG adapter.
-- **Microphone:** anything with a **3-pole plug** goes straight into the pink jack. A **4-pole phone mic** (lavalier, EarPods) does not: in a 3-pole socket its mic contact touches ground and it records pure silence. It needs a headset splitter (one 4-pole socket → pink + green 3-pole plugs). A plain 4-to-3-pole reducer doesn't work either.
-- **Relay:** an opto-isolated relay module that switches on 3.3 V logic, IN on GPIO26 (physical pin 37, GND on pin 39). For bench testing, an LED with a 330 Ω resistor works in its place.
-- **Status LED:** LED + 330 Ω on GPIO14 (physical pin 8, GND on pin 6): 3 blinks when the detector starts, then 1 every 30 s while it runs. GPIO14 is also UART TX, so keep the serial port off.
-
----
-
-## The Pi
-
-`just provision` builds the dashboard and runs the whole Ansible playbook against the host in `ansible/inventory.ini` (the `rpi` user, passwordless sudo). `just deploy` ships only the detector. Extra arguments pass through: `just provision --check`, `just provision --tags audio`.
-
-| Role | Does |
-|---|---|
-| `base` | apt upgrade, timezone + NTP, journald capped at 50 MB, Tailscale installed |
-| `audio` | the `bark_mic` ALSA device (48 → 16 kHz, shareable), mic gain, auto gain control off |
-| `app` | the detector as the `bark-detector` systemd service: starts on boot, restarts on failure, database in `/var/lib/bark-detector` |
-
-All settings live in `ansible/group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `calm_s`, `min_hits`), and `detector_verbose` for a calibration run: near misses (bark score 0.1+, with the top class) and a per-minute max go to `/var/lib/bark-detector/calibration.log`, since the Pi's journal lives in RAM. Change them there, then `just provision` / `just deploy`.
-
-The commands below reach the Pi by its Tailscale name, `bark-detector`; until it has joined the tailnet, use your SSH alias instead.
-
-- **Mic gain:** try levels with `ssh -t bark-detector alsamixer` and a test recording (`ssh bark-detector arecord -D bark_mic -f S16_LE -r 16000 -c 1 -d 10 -t wav - > clip.wav`), then write the value into `mic_capture_volume`.
-- **Tailscale** (one-time): `ssh -t bark-detector sudo tailscale up` prints a login URL to approve the Pi. `ssh bark-detector sudo tailscale serve --bg 8080` serves the dashboard at `https://bark-detector.<tailnet>.ts.net`, needed to install it as an app (PWAs need HTTPS).
-- **Logs:** `ssh bark-detector journalctl -u bark-detector -f`
-- **Database backup:** `scp bark-detector:/var/lib/bark-detector/barks.db .`
-
----
-
-## Dashboard
-
-React + TypeScript + Vite in `dashboard/`, served by the detector at `http://<pi>:8080` (`http://localhost:8090` on a laptop).
-
-| Route | Shows |
-|---|---|
-| `/` Live | animated dog, status, relay on/off, bark probability, **Stop relay**, **Test relay**, **Quiet mode**, last-24 h timeline, recent episodes |
-| `/history` | a day's timeline, a month calendar shaded by number of episodes, that day's episodes |
-| `/settings` | quiet hours, appearance (system / light / dark), language (English, Slovak) |
-
-`just dev` runs the UI against a fake API (fake history, a fake dog that barks 20 s out of every 90 s); its access code is `dev`. The real detector asks everyone for a code from `just codes add <name>`, on your laptop too (`just detect codes add me`). Against the real detector on your laptop: `just detect` in one terminal, `cd dashboard && npx vite` in another. Against the Pi: `cd dashboard && API_URL=http://bark-detector:8080 npx vite`.
+- [dashboard/README.md](dashboard/README.md): the dashboard, the relay and quiet mode controls, access codes, UI development.
+- [ansible/README.md](ansible/README.md): the hardware, provisioning the Pi, power cuts, day-to-day commands.
+- [CLAUDE.md](CLAUDE.md): implementation details (API, storage, tests, the `app` role, design decisions).

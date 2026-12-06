@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Technical reference for working on this repo. The README covers what the project does, how detection works, hardware and day-to-day commands; read it first.
+Technical reference for working on this repo. The README covers what the project does and how detection works; `dashboard/README.md` the controls and access codes; `ansible/README.md` the hardware, provisioning and day-to-day commands. Read them first.
 
 ## Working here
 
@@ -16,8 +16,8 @@ Technical reference for working on this repo. The README covers what the project
 bark-detector/
 ├── README.md, NEXT_STEPS.md, justfile
 ├── CLAUDE.md
-├── docs/                           # architecture.svg/.png, pipeline.svg, windows.svg (README diagrams)
-├── ansible/
+├── docs/                           # architecture.svg/.png, pipeline.svg, windows.svg, dashboard.png (README images)
+├── ansible/                        # README.md: hardware, provisioning, power cuts
 │   ├── ansible.cfg, inventory.ini, site.yml
 │   ├── group_vars/all.yml          # timezone, journald cap, sound card, mic gain, detector tuning
 │   └── roles/
@@ -45,7 +45,7 @@ bark-detector/
 │       ├── test_api.py             # HTTP API + SQLite end to end
 │       ├── test_model.py           # fixtures end to end
 │       └── fixtures/               # dog-barking, speech, chainsaw, plane, birds, traffic (16 kHz WAV)
-└── dashboard/
+└── dashboard/                      # README.md: controls, access codes, UI dev
     ├── mock/server.ts              # fake API for UI work without a mic
     └── src/                        # main.tsx, api.ts, i18n.ts, theme.ts, time.ts, Dog.tsx,
                                     # components.tsx, pages/, locales/, styles.css
@@ -67,7 +67,7 @@ relay_on = test_active
       or (episode_active and not quiet and not stopped_this_episode)
 ```
 
-The controls (Stop, quiet schedule + manual override, Test) are described in the README.
+The controls (Stop, quiet schedule + manual override, Test) are described in `dashboard/README.md`.
 
 `Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 26, active high by default), forced off at start-up. The status LED is on BCM pin 14 (also UART TX, so the serial port stays off). On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
 
@@ -80,7 +80,7 @@ The controls (Stop, quiet schedule + manual override, Test) are described in the
 - `settings`: quiet hours, set only in the dashboard (22:00–07:00 until first saved). They survive restarts and re-provisioning.
 - `access_codes`: one dashboard code per person (`name`, SHA-256 `hash`, `created_at`), managed with `just codes add|list|rm`. Only the hash is stored, so a copied database reveals no working code.
 
-Writes happen only when an episode closes or settings change. Every call opens its own short connection, so the audio thread and the web threads never share one; WAL mode lets reads run while a write is in progress. Per-day stats group episodes by their start in local time. `scp bark-detector:/var/lib/bark-detector/barks.db .` copies the Pi's database for backup or a look with `sqlite3`.
+Writes happen only when an episode closes or settings change. Every call opens its own short connection, so the audio thread and the web threads never share one; WAL mode lets reads run while a write is in progress. Per-day stats group episodes by their start in local time. `scp bark:/var/lib/bark-detector/barks.db .` copies the Pi's database for backup or a look with `sqlite3`.
 
 ## API
 
@@ -138,7 +138,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 - `/etc/bark-detector/config.toml` rendered from `group_vars/all.yml`;
 - `bark-detector.service`: starts on boot once NTP has synced (`time-sync.target`: no RTC, so after a power cut the clock is stale until then), `Restart=on-failure`, logs to journald, database in `/var/lib/bark-detector` (`StateDirectory`, also the working directory, where lgpio writes its pipe files), rest of the filesystem read-only (`ProtectSystem=strict`).
 
-Code, model, config or unit changes restart the service; a dashboard-only change doesn't need one. Logs: `ssh bark-detector journalctl -u bark-detector -f`.
+Code, model, config or unit changes restart the service; a dashboard-only change doesn't need one. Logs: `ssh bark journalctl -u bark-detector -f`.
 
 ## Configuration
 

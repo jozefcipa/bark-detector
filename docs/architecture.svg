@@ -22,7 +22,7 @@
   <rect width="1600" height="1000" fill="#ffffff"/>
 
   <text x="60" y="52" font-size="28" font-weight="700" fill="#0f172a">Bark Detector · end-to-end flow</text>
-  <text x="60" y="80" font-size="15" fill="#475569">From a barking dog to a relay, a database row and a dashboard timeline</text>
+  <text x="60" y="80" font-size="15" fill="#475569">From a barking dog to a relay, a database row and a dashboard timeline; a status LED shows it is alive</text>
 
   <!-- Hardware chain -->
   <rect class="hw" x="60" y="110" width="220" height="90" rx="12"/>
@@ -125,6 +125,12 @@
   <path class="edge" d="M290 580 V730 H818"/>
   <text class="l" x="420" y="720">stop relay · quiet mode · test relay</text>
 
+  <!-- status LED controller -->
+  <rect class="out" x="420" y="752" width="300" height="66" rx="12"/>
+  <text class="t" x="570" y="779" text-anchor="middle">11 · Status LED (gpiozero)</text>
+  <text class="d" x="570" y="802" text-anchor="middle">own thread · alive heartbeat</text>
+  <path class="edge" d="M570 818 V878"/>
+
   <!-- Episode logic panel -->
   <rect x="1220" y="630" width="310" height="170" rx="12" fill="#ffffff" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4 3"/>
   <text x="1240" y="656" font-size="15" font-weight="700" fill="#166534">Episode logic (inside 7)</text>
@@ -140,11 +146,15 @@
   <!-- Outside the Pi -->
   <rect class="hw" x="880" y="880" width="240" height="90" rx="12"/>
   <text class="t" x="1000" y="916" text-anchor="middle">Relay</text>
-  <text class="d" x="1000" y="940" text-anchor="middle">GPIO17 → relay (LED + 330 Ω for now)</text>
+  <text class="d" x="1000" y="940" text-anchor="middle">GPIO26 · opto-isolated, 3.3 V logic</text>
   <path class="edge" d="M1000 780 V878"/>
 
+  <rect class="hw" x="450" y="880" width="240" height="90" rx="12"/>
+  <text class="t" x="570" y="916" text-anchor="middle">Status LED</text>
+  <text class="d" x="570" y="940" text-anchor="middle">GPIO14 · 3 blinks, then 1 / 30 s</text>
+
   <rect class="hw" x="70" y="880" width="280" height="90" rx="12"/>
-  <text class="t" x="210" y="916" text-anchor="middle">You (PWA, LAN or Tailscale)</text>
+  <text class="t" x="210" y="916" text-anchor="middle">You (PWA, access code)</text>
   <text class="d" x="210" y="940" text-anchor="middle">timeline, stats, relay controls, EN/SK</text>
   <path class="edge" d="M210 582 V878" marker-start="url(#arrow)"/>
   <text class="l" x="100" y="850">view + buttons</text>

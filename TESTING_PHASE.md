@@ -4,7 +4,7 @@ A few days of real use on the Pi to calibrate `threshold`, `rms_floor`, `calm_s`
 
 ## Setup at the start
 
-- Pi Zero 2 W, reached as `rpi@bark` (the `ssh bark-detector` alias doesn't resolve here).
+- Pi Zero 2 W, reached as `ssh bark`.
 - Mic: the Mozos LAVMIC1 lavalier (4-pole) through a headset splitter into the Vention card's pink jack. Gain `mic_capture_volume: 35` (the maximum).
 - Status LED + resistor on GPIO14 (physical pin 8, GND on pin 6): 3 blinks when the service starts, then 1 every 30 s, so a glance shows it's alive (`led_heartbeat_s`).
 - Relay: GPIO26 (physical pin 37, GND on pin 39), nothing wired yet; `pinctrl get 26` shows its state.
@@ -56,7 +56,7 @@ Write down rough times when you **know** the dog barked (or that something loud 
 ## Collect
 
 ```
-scp rpi@bark:/var/lib/bark-detector/calibration.log .
+scp bark:/var/lib/bark-detector/calibration.log .
 ```
 
 Hand over the log and the notes. The analysis looks at:
@@ -64,8 +64,8 @@ Hand over the log and the notes. The analysis looks at:
 - real barks: their scores, and whether they cleared `threshold` and the `rms_floor` gate;
 - false hits: their top classes (candidates for exclusion classes later);
 - episodes split by pauses or dropped by `min_hits` (tune `calm_s`, `min_hits`);
-- inference time against N1 (< 50 % of one core): at 2 windows a second, 100 ms average is ~20 % of a core when nothing is gated. RAM and CPU time: `ssh rpi@bark systemctl status bark-detector`.
+- inference time against N1 (< 50 % of one core): at 2 windows a second, 100 ms average is ~20 % of a core when nothing is gated. RAM and CPU time: `ssh bark systemctl status bark-detector`.
 
 ## End
 
-Set `detector_verbose: false` in `ansible/group_vars/all.yml`, put in the calibrated values, then `just deploy`. Delete `calibration.log` on the Pi (`ssh rpi@bark sudo rm /var/lib/bark-detector/calibration.log`) and this file.
+Set `detector_verbose: false` in `ansible/group_vars/all.yml`, put in the calibrated values, then `just deploy`. Delete `calibration.log` on the Pi (`ssh bark sudo rm /var/lib/bark-detector/calibration.log`) and this file.
