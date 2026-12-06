@@ -3,7 +3,8 @@
     "name": "Bark Detector",
     "notFound": "This page doesn't exist.",
     "goLive": "Go to Live",
-    "unreachable": "Can't reach the detector. Check that bark-detector.service is running on the Pi."
+    "unreachable": "Can't reach the detector. Check that bark-detector.service is running on the Pi.",
+    "loading": "Loading…"
   },
   "nav": {
     "label": "Main",
@@ -128,6 +129,8 @@
     "title": "Install the app",
     "ios": "Tap Share in Safari, then Add to Home Screen. Bark Detector then opens full screen like an app.",
     "android": "Open the Chrome menu (⋮), then Install app or Add to Home screen. Bark Detector then opens full screen like an app.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "short": "Opens full screen like an app and takes almost no space.",
+    "button": "Install"
   }
 }

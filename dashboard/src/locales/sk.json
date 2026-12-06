@@ -3,7 +3,8 @@
     "name": "Detektor štekania",
     "notFound": "Táto stránka neexistuje.",
     "goLive": "Prejsť na Naživo",
-    "unreachable": "Detektor je nedostupný. Skontrolujte, či na Raspberry Pi beží bark-detector.service."
+    "unreachable": "Detektor je nedostupný. Skontrolujte, či na Raspberry Pi beží bark-detector.service.",
+    "loading": "Načítavam…"
   },
   "nav": {
     "label": "Hlavná navigácia",
@@ -138,6 +139,8 @@
     "title": "Nainštalujte si aplikáciu",
     "ios": "V Safari ťuknite na Zdieľať a potom na Pridať na plochu. Bark Detector sa potom otvorí na celú obrazovku ako aplikácia.",
     "android": "Otvorte menu v Chrome (⋮) a potom Inštalovať aplikáciu alebo Pridať na plochu. Bark Detector sa potom otvorí na celú obrazovku ako aplikácia.",
-    "dismiss": "Zavrieť"
+    "dismiss": "Zavrieť",
+    "short": "Otvorí sa na celú obrazovku ako aplikácia a nezaberie takmer žiadne miesto.",
+    "button": "Inštalovať"
   }
 }

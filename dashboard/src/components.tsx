@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { isUnauthorized, useInfo, useLiveState, useLogin, type Episode } from './api'
@@ -37,12 +37,20 @@ export function Layout() {
         )}
       </header>
       <main>
-        {page && <InstallHint banner />}
+        {!settled && <Spinner />}
         {settled && (locked ? <Login /> : <Outlet />)}
       </main>
-      {settled && <Footer />}
+      {page && <Footer />}
+      {/* on the login screen too: an installed app keeps its own cookies, so installing first saves a second login */}
+      {settled && <InstallHint banner />}
     </div>
   )
+}
+
+// Fades in only after a moment (CSS), so a fast answer doesn't flash it
+function Spinner() {
+  const { t } = useTranslation()
+  return <div className='spinner' role='status' aria-label={t('app.loading')} />
 }
 
 // Shown instead of every page while the API answers 401
@@ -50,6 +58,12 @@ function Login() {
   const { t } = useTranslation()
   const [code, setCode] = useState('')
   const login = useLogin()
+
+  // Checking the code, then (logged in) waiting for the refetched state, when Layout unlocks;
+  // a wrong code brings the form back with its error
+  if (login.isPending || login.isSuccess) {
+    return <Spinner />
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -263,10 +277,38 @@ function installPlatform(): 'ios' | 'android' | null {
 
 const INSTALL_DISMISSED = 'install-hint-dismissed'
 
+// Chrome (Android) offers its own install dialog through this event; it can fire before React renders.
+// Safari has no such event, so iPhones only get the instructions.
+type InstallPrompt = Event & { prompt: () => Promise<void> }
+let installPrompt: InstallPrompt | null = null
+const installListeners = new Set<() => void>()
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault()  // no mini-infobar: the banner has the button
+  installPrompt = e as InstallPrompt
+  installListeners.forEach((f) => f())
+})
+addEventListener('appinstalled', () => {
+  installPrompt = null
+  installListeners.forEach((f) => f())
+})
+
+function useInstallPrompt() {
+  const [prompt, setPrompt] = useState(installPrompt)
+  useEffect(() => {
+    const update = () => setPrompt(installPrompt)
+    installListeners.add(update)
+    return () => {
+      installListeners.delete(update)
+    }
+  }, [])
+  return prompt
+}
+
 // How to add the dashboard to the home screen: a dismissible banner on every page, a permanent card in Settings
 export function InstallHint({ banner = false }: { banner?: boolean }) {
   const { t } = useTranslation()
   const [dismissed, setDismissed] = useState(() => banner && localStorage.getItem(INSTALL_DISMISSED) !== null)
+  const prompt = useInstallPrompt()
   const platform = installPlatform()
   if (!platform || dismissed) {
     return null
@@ -281,10 +323,9 @@ export function InstallHint({ banner = false }: { banner?: boolean }) {
   }
   return (
     <aside className='install-banner' aria-label={t('install.title')}>
-      <p><strong>{t('install.title')}</strong> {t(`install.${platform}`)}</p>
       <button
         type='button'
-        className='icon-btn'
+        className='install-close'
         aria-label={t('install.dismiss')}
         onClick={() => {
           localStorage.setItem(INSTALL_DISMISSED, '1')
@@ -293,6 +334,16 @@ export function InstallHint({ banner = false }: { banner?: boolean }) {
       >
         ✕
       </button>
+      <p>
+        <strong>{t('install.title')}</strong>
+        {/* with Chrome's dialog available the button says it all */}
+        {prompt ? t('install.short') : t(`install.${platform}`)}
+      </p>
+      {prompt && (
+        <button type='button' className='install-btn' onClick={() => prompt.prompt()}>
+          {t('install.button')}
+        </button>
+      )}
     </aside>
   )
 }
