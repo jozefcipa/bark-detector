@@ -1,8 +1,11 @@
+import threading
+import time
 import unittest
 from datetime import datetime
 from types import SimpleNamespace
 
 from bark_detector.episodes import EpisodeTracker
+from bark_detector import led
 from bark_detector.alert import Alert, boundaries, in_schedule
 
 W = 0.975
@@ -163,6 +166,27 @@ class TestAlert(unittest.TestCase):
         self.alert.set_quiet(True)
         s = self.alert.set_schedule('11:00', '13:00')
         self.assertEqual((s['quiet'], s['quiet_reason'], s['quiet_from']), (True, 'schedule', '11:00'))
+
+
+class TestLed(unittest.TestCase):
+    def test_fast_blinks_only_while_barking(self):
+        old, led.BLINK_S = led.BLINK_S, 0.005
+        self.addCleanup(setattr, led, 'BLINK_S', old)
+        blinks = []
+        lamp = led.Led.__new__(led.Led)  # skip gpiozero
+        lamp.barking = False
+        lamp.device = SimpleNamespace(on=lambda: blinks.append(1), off=lambda: None)
+        threading.Thread(target=lamp._run, args=(1000,), daemon=True).start()
+        time.sleep(0.1)
+        self.assertEqual(len(blinks), 3)  # start-up, then nothing until the heartbeat
+        lamp.barking = True
+        time.sleep(0.2)
+        self.assertGreater(len(blinks), 8)
+        lamp.barking = False
+        time.sleep(0.05)
+        after = len(blinks)
+        time.sleep(0.1)
+        self.assertEqual(len(blinks), after)
 
 
 if __name__ == '__main__':

@@ -22,7 +22,7 @@
   <rect width="1600" height="1000" fill="#ffffff"/>
 
   <text x="60" y="52" font-size="28" font-weight="700" fill="#0f172a">Bark Detector · end-to-end flow</text>
-  <text x="60" y="80" font-size="15" fill="#475569">From a barking dog to a relay, a database row and a dashboard timeline; a status LED shows it is alive</text>
+  <text x="60" y="80" font-size="15" fill="#475569">From a barking dog to a relay, a database row and a dashboard timeline; a status LED shows it is alive and blinks while barking</text>
 
   <!-- Hardware chain -->
   <rect class="hw" x="60" y="110" width="220" height="90" rx="12"/>
@@ -128,8 +128,10 @@
   <!-- status LED controller -->
   <rect class="out" x="420" y="752" width="300" height="66" rx="12"/>
   <text class="t" x="570" y="779" text-anchor="middle">11 · Status LED (gpiozero)</text>
-  <text class="d" x="570" y="802" text-anchor="middle">own thread · alive heartbeat</text>
+  <text class="d" x="570" y="802" text-anchor="middle">own thread · heartbeat, fast while barking</text>
   <path class="edge" d="M570 818 V878"/>
+  <path class="edge" d="M880 580 V640 H640 V750"/>
+  <text class="l" x="650" y="632">episode, 2+ hits</text>
 
   <!-- Episode logic panel -->
   <rect x="1220" y="630" width="310" height="170" rx="12" fill="#ffffff" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4 3"/>
@@ -150,8 +152,9 @@
   <path class="edge" d="M1000 780 V878"/>
 
   <rect class="hw" x="450" y="880" width="240" height="90" rx="12"/>
-  <text class="t" x="570" y="916" text-anchor="middle">Status LED</text>
-  <text class="d" x="570" y="940" text-anchor="middle">GPIO14 · 3 blinks, then 1 / 30 s</text>
+  <text class="t" x="570" y="912" text-anchor="middle">Status LED</text>
+  <text class="d" x="570" y="938" text-anchor="middle">GPIO14 · heartbeat 1 / 30 s</text>
+  <text class="d" x="570" y="956" text-anchor="middle">fast blinking while barking</text>
 
   <rect class="hw" x="70" y="880" width="280" height="90" rx="12"/>
   <text class="t" x="210" y="916" text-anchor="middle">You (PWA, access code)</text>

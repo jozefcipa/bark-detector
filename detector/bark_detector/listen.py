@@ -100,7 +100,7 @@ def listen(cfg: dict) -> None:
     s = store.settings()  # quiet hours are set in the dashboard
     alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'])
     lc = cfg['led']
-    Led(lc['pin'], lc['active_high'], lc['heartbeat_s'])
+    led = Led(lc['pin'], lc['active_high'], lc['heartbeat_s'])
     wc = cfg['web']
     serve(wc['host'], wc['port'], wc['static'], alert, store, cfg.get('build', {}))
 
@@ -113,4 +113,6 @@ def listen(cfg: dict) -> None:
                 # flags still describe the closed episode: alert.update() below resets them on the next start
                 store.save_episode(ep, *alert.episode_flags())
             alert.update(score, tracker.current.start if tracker.current else None)
+            # from min_hits on, like a kept episode: a single stray hit doesn't set it blinking
+            led.barking = tracker.current is not None and len(tracker.current.hits) >= tracker.min_hits
             stats.maybe_report()
