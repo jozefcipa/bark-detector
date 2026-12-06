@@ -7,7 +7,13 @@ import { dateKey, fmtDay, fmtDuration, fmtPercent, fmtTime, fmtWhen, hourTicks, 
 export function Layout() {
   const { t } = useTranslation()
   const { data, error } = useLiveState()
-  const locked = isUnauthorized(error)
+  // Without data, TanStack Query clears `error` at the start of every 2 s refetch, so a 401 alone would
+  // flash the page between polls: stay locked from a 401 until real data arrives
+  const [locked, setLocked] = useState(false)
+  const nowLocked = isUnauthorized(error) || (locked && data === undefined)
+  if (nowLocked !== locked) {
+    setLocked(nowLocked)
+  }
   return (
     <div className='app'>
       <header className='topbar'>
