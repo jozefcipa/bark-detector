@@ -21,7 +21,7 @@ bark-detector/
 │   ├── ansible.cfg, inventory.ini, site.yml
 │   ├── group_vars/all.yml          # timezone, journald cap, sound card, mic gain, detector tuning
 │   └── roles/
-│       ├── base/                   # upgrade, timezone, NTP, journald, Tailscale
+│       ├── base/                   # upgrade, timezone, NTP (+ wait for sync at boot), watchdog, journald, Tailscale
 │       ├── audio/                  # asound.conf (bark_mic), mixer levels
 │       └── app/                    # venv, code, model, dashboard, config.toml, systemd unit
 ├── detector/
@@ -136,7 +136,7 @@ Every control answers with the new state. Bad input gets a `400` with `{"error":
 - YAMNet + class map downloaded once into `/opt/bark-detector/models`;
 - the locally built `dashboard/dist` rsynced to `/opt/bark-detector/dashboard` (no Node.js on the Pi);
 - `/etc/bark-detector/config.toml` rendered from `group_vars/all.yml`;
-- `bark-detector.service`: starts on boot, `Restart=on-failure`, logs to journald, database in `/var/lib/bark-detector` (`StateDirectory`, also the working directory, where lgpio writes its pipe files), rest of the filesystem read-only (`ProtectSystem=strict`).
+- `bark-detector.service`: starts on boot once NTP has synced (`time-sync.target`: no RTC, so after a power cut the clock is stale until then), `Restart=on-failure`, logs to journald, database in `/var/lib/bark-detector` (`StateDirectory`, also the working directory, where lgpio writes its pipe files), rest of the filesystem read-only (`ProtectSystem=strict`).
 
 Code, model, config or unit changes restart the service; a dashboard-only change doesn't need one. Logs: `ssh bark-detector journalctl -u bark-detector -f`.
 

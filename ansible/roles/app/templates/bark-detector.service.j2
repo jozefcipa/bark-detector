@@ -1,8 +1,10 @@
 # {{ ansible_managed }}
 [Unit]
 Description=Bark detector
-# alsa-restore loads the saved mic gain; a missing card is covered by Restart=on-failure
-After=alsa-restore.service
+# alsa-restore loads the saved mic gain; a missing card is covered by Restart=on-failure.
+# time-sync.target waits for NTP (base role), so no stale clock after a power cut; without internet at boot, it waits too.
+After=alsa-restore.service time-sync.target
+Wants=time-sync.target
 
 [Service]
 User=bark-detector
