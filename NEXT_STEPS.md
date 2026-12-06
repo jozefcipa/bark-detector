@@ -10,7 +10,7 @@ Temporary: the remaining plan, moved out of the README as things get built. Dele
    - **N1**: RAM and CPU in `systemctl status`, inference time in the log's `stats` lines.
 2. **Calibrate** `threshold`, `rms_floor`, `min_hits` (and the longest pause in the dashboard) against a few days of real use: see `TESTING_PHASE.md`. The lavalier is the weak spot (a phone at 50 cm reached only 0.41 at max gain): if real barks stay under the threshold, move the mic closer to where the dog barks or get an omnidirectional USB mic. Afterwards `detector_verbose: false` + `just deploy`.
 3. **Relay**: wire the opto-isolated relay module (3.3 V logic) to GPIO26 (pin 37, GND pin 39; VCC per the module), then check with Test whether it's active high; if not, `relay_active_high: false`. Same behaviour: on for the whole episode, 10 min safety limit.
-4. **Remote access** at `https://bark.cipa.haus` as an installable PWA, for selected people only (below). Access codes are in; the route is left.
+4. **Remote access** at `https://bark.cipa.haus` as an installable PWA, for selected people only (below). Access codes, tailnet (`100.80.213.63`), DNS record and the route in `dynamic.yml` are in; left: ship it to Oracle and test (step 5 below).
 5. **Cleanup**: reserve the Pi's address in the router's DHCP; delete `TESTING_PHASE.md` and this file.
 
 ## Remote access (`bark.cipa.haus`)
@@ -36,7 +36,7 @@ Done (see CLAUDE.md, API). Create the codes with `just codes add <name>` once de
 
 ### 3. Route on the Oracle bastion
 
-In the homelab repo, `public-proxy/traefik/dynamic.yml` (hot-reloaded, no restart):
+In the homelab repo, `public-proxy/traefik/dynamic.yml`, shipped with `just provision-oracle` (which restarts Traefik when it changed):
 
 ```yaml
 tls:
@@ -58,7 +58,7 @@ http:
     bark-pi:
       loadBalancer:
         servers:
-          - url: http://100.x.y.z:8080   # bark Pi's tailnet IP
+          - url: http://100.80.213.63:8080   # bark Pi's tailnet IP
 ```
 
 - Traefik picks TLS options by SNI, so only `bark.cipa.haus` skips mTLS; every other host keeps `default`.

@@ -14,6 +14,13 @@ export function Layout() {
   if (nowLocked !== locked) {
     setLocked(nowLocked)
   }
+  // Until the first answer we don't know whether to show the page or the login: show neither,
+  // so the nav and "Connecting…" don't flash before the login form
+  const [settled, setSettled] = useState(false)
+  if (!settled && (data !== undefined || error !== null)) {
+    setSettled(true)
+  }
+  const page = settled && !locked
   return (
     <div className='app'>
       <header className='topbar'>
@@ -21,7 +28,7 @@ export function Layout() {
           <DogHead on={data?.relay_on ?? false} />
           {t('app.name')}
         </Link>
-        {!locked && (
+        {page && (
           <nav aria-label={t('nav.label')}>
             <NavLink to='/' end>{t('nav.live')}</NavLink>
             <NavLink to='/history'>{t('nav.history')}</NavLink>
@@ -30,10 +37,10 @@ export function Layout() {
         )}
       </header>
       <main>
-        {!locked && <InstallHint banner />}
-        {locked ? <Login /> : <Outlet />}
+        {page && <InstallHint banner />}
+        {settled && (locked ? <Login /> : <Outlet />)}
       </main>
-      <Footer />
+      {settled && <Footer />}
     </div>
   )
 }
