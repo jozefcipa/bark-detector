@@ -1,6 +1,7 @@
 """Live loop: mic -> sliding window -> RMS gate -> YAMNet -> episode tracker -> relay + SQLite.
 The web API runs on its own thread and talks to the same Alert and Store."""
 import logging
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -113,8 +114,11 @@ def listen(cfg: dict) -> None:
             # hits are window starts: a pause of bark_gap_s silence means that much after the last hit window
             tracker.calm_s = alert.bark_gap_s + WINDOW_S
             if ep := track(tracker, ts, score, threshold):
-                # flags still describe the closed episode: alert.update() below resets them on the next start
-                store.save_episode(ep, *alert.episode_flags())
+                # flags still describe the closed episode: alert.update() below resets them on the next start.
+                # Saved off the audio thread: an SD-card fsync can stall for most of a second and overflow
+                # the mic buffer. Not a daemon, so a SIGTERM exit still finishes the write.
+                threading.Thread(target=store.save_episode, args=(ep, *alert.episode_flags()),
+                                 name='save-episode').start()
             cur = tracker.current
             alert.update(score, cur.start if cur else None, cur.last_hit + WINDOW_S - cur.start if cur else 0.0)
             # from min_hits on, like a kept episode: a single stray hit doesn't set it blinking
