@@ -17,7 +17,7 @@ mic_agc: false
 app_dir: /opt/bark-detector
 web_port: 8080
 detector_threshold: 0.5
-detector_rms_floor: 0.001     # loudness gate (silence ~0.0002); 0 disables it
+detector_rms_floor: 0.005     # loudness gate: new mic hiss ~0.0043, quietest bark hit 0.0059; 0 disables it
 detector_min_hits: 2
 detector_max_episode_s: 600
 detector_verbose: true        # calibration run: near misses (bark 0.1+) + per-minute max to /var/lib/bark-detector/calibration.log
