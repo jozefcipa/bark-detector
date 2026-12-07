@@ -57,6 +57,14 @@ body {
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  /* Feel like an app: no tap flash, no long-press text selection or callout */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+input {
+  user-select: text;
 }
 
 a {
