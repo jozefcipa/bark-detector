@@ -52,8 +52,11 @@ export class ApiError extends Error {
 // No valid access code cookie: the dashboard shows the login screen
 export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401
 
+// An unreachable Pi (e.g. offline on Tailscale) never answers, so a fetch would hang forever
+export const isTimeout = (e: unknown) => e instanceof DOMException && e.name === 'TimeoutError'
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, init)
+  const res = await fetch(`/api${path}`, { ...init, signal: AbortSignal.timeout(5000) })
   if (!res.ok) {
     throw new ApiError(`${init?.method ?? 'GET'} /api${path} answered ${res.status}`, res.status)
   }
@@ -70,7 +73,8 @@ const send = <T>(method: 'POST' | 'PUT', path: string, body?: unknown) =>
 export const useLiveState = () => useQuery({
   queryKey: ['state'],
   queryFn: () => request<State>('/state'),
-  refetchInterval: 2000,
+  // every 2 s; while the detector is unreachable, try again 20 s after each failure
+  refetchInterval: (query) => query.state.errorUpdatedAt > query.state.dataUpdatedAt ? 20_000 : 2000,
 })
 
 // Fixed while the detector runs: fetched once

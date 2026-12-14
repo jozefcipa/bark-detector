@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useControls, useLiveState, type QuietHours, type Timing } from '../api'
-import { InstallHint, QueryError } from '../components'
+import { InstallHint } from '../components'
 import { languages } from '../i18n'
 import { getTheme, setTheme, themes } from '../theme'
 
@@ -170,8 +170,7 @@ export function SettingsPage() {
       <h1>{t('settings.title')}</h1>
       <div className='settings'>
         <div className='settings-col'>
-          {state.isError && <QueryError error={state.error} />}
-          {!state.data && !state.isError && <p className='notice'>{t('settings.loading')}</p>}
+          {!state.data && <p className='notice'>{t('settings.loading')}</p>}
           {state.data && (
             <>
               <QuietHoursForm initial={{ quiet_from: state.data.quiet_from, quiet_to: state.data.quiet_to }} />

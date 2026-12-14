@@ -34,9 +34,6 @@ export function LivePage() {
   const recent = useRecentEpisodes(24)
   const controls = useControls()
 
-  if (state.isError) {
-    return <QueryError error={state.error} />
-  }
   if (!state.data) {
     return <p className='notice'>{t('live.connecting')}</p>
   }

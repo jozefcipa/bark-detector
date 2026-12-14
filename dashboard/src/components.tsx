@@ -6,21 +6,28 @@ import { dateKey, fmtDay, fmtDuration, fmtPercent, fmtTime, fmtWhen, hourTicks, 
 
 export function Layout() {
   const { t } = useTranslation()
-  const { data, error } = useLiveState()
+  const { data, error, dataUpdatedAt, errorUpdatedAt, isFetching } = useLiveState()
   // Without data, TanStack Query clears `error` at the start of every 2 s refetch, so a 401 alone would
-  // flash the page between polls: stay locked from a 401 until real data arrives
+  // flash the page between polls: stay locked from a 401 until real data arrives or another error
   const [locked, setLocked] = useState(false)
-  const nowLocked = isUnauthorized(error) || (locked && data === undefined)
+  const nowLocked = isUnauthorized(error) || (locked && data === undefined && error === null)
   if (nowLocked !== locked) {
     setLocked(nowLocked)
   }
+  // Same for an unreachable API: down from the last failed poll until one succeeds
+  const [lastError, setLastError] = useState<Error | null>(null)
+  if (error !== null && error !== lastError) {
+    setLastError(error)
+  }
+  const down = !locked && errorUpdatedAt > dataUpdatedAt
   // Until the first answer we don't know whether to show the page or the login: show neither,
   // so the nav and "Connecting…" don't flash before the login form
   const [settled, setSettled] = useState(false)
   if (!settled && (data !== undefined || error !== null)) {
     setSettled(true)
   }
-  const page = settled && !locked
+  // the menu and footer only while the API answers
+  const page = settled && !locked && !down
   return (
     <div className='app'>
       <header className='topbar'>
@@ -38,7 +45,15 @@ export function Layout() {
       </header>
       <main>
         {!settled && <Spinner />}
-        {settled && (locked ? <Login /> : <Outlet />)}
+        {settled && locked && <Login />}
+        {settled && down && (
+          <>
+            {lastError && <QueryError error={lastError} />}
+            {/* only while an attempt is running, not during the 20 s wait */}
+            {isFetching && <p className='notice'>{t('live.connecting')}</p>}
+          </>
+        )}
+        {page && <Outlet />}
       </main>
       {page && <Footer />}
       {/* on the login screen too: an installed app keeps its own cookies, so installing first saves a second login */}
@@ -163,7 +178,7 @@ export function RelayChip({ on }: { on: boolean }) {
 export function QueryError({ error }: { error: Error }) {
   const { t } = useTranslation()
   return (
-    <p className='notice error'>
+    <p className='notice error' role='alert'>
       {t('app.unreachable')}
       <small>{error.message}</small>
     </p>
