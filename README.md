@@ -25,7 +25,9 @@ just codes add <name>           # dashboard access code for one person (also: co
 
 The dashboard asks for an access code; the fake API's is `dev`, and `just detect codes add me` makes one for the real detector on your laptop.
 
----
+## Wiring
+
+![Wiring: status LED on pins 8 and 6, relay on pins 37 and 39 with VCC on pin 2, microphone through a USB sound card on the data USB port](docs/wiring.svg)
 
 ## How detection works
 

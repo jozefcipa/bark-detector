@@ -16,7 +16,7 @@ Technical reference for working on this repo. The README covers what the project
 bark-detector/
 ├── README.md, NEXT_STEPS.md, justfile
 ├── CLAUDE.md
-├── docs/                           # architecture.svg/.png, pipeline.svg, windows.svg, dashboard.png (README images)
+├── docs/                           # architecture.svg/.png, pipeline.svg, windows.svg, wiring.svg, dashboard.png (README images)
 ├── ansible/                        # README.md: hardware, provisioning, power cuts
 │   ├── ansible.cfg, inventory.ini, site.yml
 │   ├── group_vars/all.yml          # timezone, journald cap, sound card, mic gain, detector tuning
