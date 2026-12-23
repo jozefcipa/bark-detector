@@ -16,7 +16,7 @@ from .store import Store
 
 log = logging.getLogger('bark_detector')
 HM = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
-TIMING = {'relay_delay_s': (0, 30), 'bark_gap_s': (1, 10)}  # dashboard sliders: (min, max) seconds
+TIMING = {'relay_delay_s': (0, 30), 'bark_gap_s': (1, 10), 'relay_hold_s': (0, 60)}  # dashboard sliders: (min, max) seconds
 MAX_DAYS = 366
 COOKIE = 'code'
 COOKIE_MAX_AGE = 60 * 86400  # slides: every authenticated response renews it

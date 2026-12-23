@@ -90,6 +90,15 @@ function TimingForm({ initial }: { initial: Timing }) {
         value={form.bark_gap_s}
         onChange={(v) => setForm({ ...form, bark_gap_s: v })}
       />
+      <Slider
+        label={t('settings.relayHold')}
+        hint={t('settings.relayHoldHint')}
+        min={0}
+        max={60}
+        step={5}
+        value={form.relay_hold_s}
+        onChange={(v) => setForm({ ...form, relay_hold_s: v })}
+      />
       <div className='form-actions'>
         <button className='btn primary' type='submit' disabled={settings.isPending}>{t('settings.saveDelay')}</button>
         <span role='status'>
@@ -174,7 +183,7 @@ export function SettingsPage() {
           {state.data && (
             <>
               <QuietHoursForm initial={{ quiet_from: state.data.quiet_from, quiet_to: state.data.quiet_to }} />
-              <TimingForm initial={{ relay_delay_s: state.data.relay_delay_s, bark_gap_s: state.data.bark_gap_s }} />
+              <TimingForm initial={{ relay_delay_s: state.data.relay_delay_s, bark_gap_s: state.data.bark_gap_s, relay_hold_s: state.data.relay_hold_s }} />
             </>
           )}
         </div>

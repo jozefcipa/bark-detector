@@ -99,7 +99,7 @@ def listen(cfg: dict) -> None:
     rc = cfg['relay']
     s = store.settings()  # quiet hours and relay timing are set in the dashboard
     alert = Alert(Relay(rc['pin'], rc['active_high']), s['quiet_from'], s['quiet_to'],
-                  float(s['relay_delay_s']), float(s['bark_gap_s']))
+                  float(s['relay_delay_s']), float(s['bark_gap_s']), float(s['relay_hold_s']))
     tracker = EpisodeTracker(window_s=WINDOW_S, **cfg['episodes'] | {'calm_s': 0})
     lc = cfg['led']
     led = Led(lc['pin'], lc['active_high'], lc['heartbeat_s'])

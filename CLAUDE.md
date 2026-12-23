@@ -64,10 +64,11 @@ A separate status LED (`led.py`, `Led`) shows the detector is alive: a blink eve
 
 ```
 relay_on = test_active
-      or (episode_active and barked_s >= relay_delay_s and not quiet and not stopped_this_episode)
+      or (not quiet and not stopped
+          and ((episode_active and barked_s >= relay_delay_s) or now < held_until))
 ```
 
-`barked_s` is the open episode's duration so far (latest hit + one window − start), so a short outburst (episode active only because of the calm wait) never turns the relay on. Once on, it stays on for the rest of the episode. Both `relay_delay_s` (default 5 s) and `bark_gap_s` (the longest silence inside one episode, default 3 s) are dashboard settings; `Alert` keeps them, and the audio loop sets `tracker.calm_s = bark_gap_s + WINDOW_S` every hop.
+`barked_s` is the open episode's duration so far (latest hit + one window − start), so a short outburst (episode active only because of the calm wait) never turns the relay on. Once on, it stays on for the rest of the episode, then for `relay_hold_s` more (`held_until`; an episode starting inside the hold is on at once and starts it over when it ends; Stop clears it). `relay_delay_s` (default 5 s), `bark_gap_s` (the longest silence inside one episode, default 3 s) and `relay_hold_s` (default 0) are dashboard settings; `Alert` keeps them, and the audio loop sets `tracker.calm_s = bark_gap_s + WINDOW_S` every hop.
 
 The controls (Stop, quiet schedule + manual override, Test) are described in `dashboard/README.md`.
 
@@ -79,7 +80,7 @@ The controls (Stop, quiet schedule + manual override, Test) are described in `da
 
 - `episodes`: one row per closed episode: `start_ts`, `end_ts` (unix seconds, UTC), `duration_s`, `hits`, `peak_score`, `quiet`, `relay_stopped`, `relay_delayed` (ended before barking for `relay_delay_s`; added by `ALTER TABLE` on start for older databases).
 - `hits`: every hit window of a saved episode (`ts`, `score`, `episode_id`), for intensity inside an episode.
-- `settings`: quiet hours, relay delay and bark gap, set only in the dashboard (22:00–07:00, 5 s and 3 s until first saved). They survive restarts and re-provisioning.
+- `settings`: quiet hours, relay delay, bark gap and relay hold, set only in the dashboard (22:00–07:00, 5 s, 3 s and 0 s until first saved). They survive restarts and re-provisioning.
 - `access_codes`: one dashboard code per person (`name`, SHA-256 `hash`, `created_at`), managed with `just codes add|list|rm`. Only the hash is stored, so a copied database reveals no working code.
 
 Writes happen only when an episode closes or settings change. Every call opens its own short connection, so the audio thread and the web threads never share one; WAL mode lets reads run while a write is in progress. Per-day stats group episodes by their start in local time. `scp bark:/var/lib/bark-detector/barks.db .` copies the Pi's database for backup or a look with `sqlite3`.
@@ -92,13 +93,13 @@ Writes happen only when an episode closes or settings change. Every call opens i
 |---|---|
 | `POST /api/login` | `{"code": "..."}`: `204` and sets the code as the `code` cookie, `401` for an unknown code |
 | `GET /api/info` | deployed commit (from `[build]` in the config, which the `app` role writes; null on a laptop), detector start time for the uptime |
-| `GET /api/state` | barking?, open episode's start, current bark score, relay on?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours |
+| `GET /api/state` | barking?, open episode's start, current bark score, relay on?, held after the episode until?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours, timing |
 | `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
 | `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per local day: episode count and barking seconds (inclusive, default last 30 days, max 366) |
 | `POST /api/relay/stop` | Stop relay for the current episode |
 | `POST /api/relay/test` | Relay on for 3 s |
 | `POST /api/quiet` | `{"on": true \| false}`: manual override until the next schedule boundary |
-| `PUT /api/settings` | `{"quiet_from": "22:00", "quiet_to": "07:00"}` (`HH:MM`; equal times turn the schedule off) and/or `{"relay_delay_s": 5, "bark_gap_s": 3}` (either; 0 to 30 and 1 to 10 s) |
+| `PUT /api/settings` | `{"quiet_from": "22:00", "quiet_to": "07:00"}` (`HH:MM`; equal times turn the schedule off) and/or `{"relay_delay_s": 5, "bark_gap_s": 3, "relay_hold_s": 0}` (any; 0 to 30, 1 to 10 and 0 to 60 s) |
 
 Every control answers with the new state. Bad input gets a `400` with `{"error": ...}`. Actions are `POST`/`PUT` only, so link previews can't trigger them.
 

@@ -1,10 +1,13 @@
 """Decides when the relay should be on. One rule:
 
     relay_on = test_active
-          or (episode_active and barked_s >= relay_delay_s and not quiet and not stopped_this_episode)
+          or (not quiet and not stopped
+              and ((episode_active and barked_s >= relay_delay_s) or now < held_until))
 
 barked_s is how long the open episode has been barking so far (its duration if it closed now),
-so short outbursts never turn the relay on. bark_gap_s (the longest pause that still counts as one
+so short outbursts never turn the relay on. When an episode that had the relay on ends, the relay
+stays on for relay_hold_s more (held_until); an episode starting inside that time keeps it on
+without waiting for relay_delay_s, and its end starts the hold over. Stop ends the hold too. bark_gap_s (the longest pause that still counts as one
 episode) is only kept here with the other dashboard settings; the audio loop hands it to the tracker.
 
 quiet comes from the nightly schedule, or from a manual override that lasts until the next
@@ -61,12 +64,14 @@ class Alert:
     """Thread-safe: the audio loop calls update() every hop, web requests call the controls."""
 
     def __init__(self, relay: Relay, quiet_from: str, quiet_to: str, relay_delay_s: float = 0,
-                 bark_gap_s: float = 3, clock=time.time):
+                 bark_gap_s: float = 3, relay_hold_s: float = 0, clock=time.time):
         self.lock = threading.Lock()
         self.relay = relay
         self.quiet_from, self.quiet_to = quiet_from, quiet_to
         self.relay_delay_s = relay_delay_s
         self.bark_gap_s = bark_gap_s
+        self.relay_hold_s = relay_hold_s
+        self.held_until = 0.0  # relay kept on after an episode ended, until then
         self.clock = clock
         self.override: bool | None = None  # manual quiet state, until override_until
         self.override_until = 0.0
@@ -98,7 +103,8 @@ class Alert:
             self.ep_quiet = True
         if active and self.barked_s >= self.relay_delay_s:
             self.ep_delayed = False
-        self.relay.set(t < self.test_until or (active and not self.ep_delayed and not quiet and not self.stopped))
+        self.relay.set(t < self.test_until or (not quiet and not self.stopped and (
+            (active and not self.ep_delayed) or t < self.held_until)))
 
     def _state(self, t: float) -> dict:
         self._apply(t)
@@ -111,6 +117,7 @@ class Alert:
             'relay_on': self.relay.on,
             'relay_stopped': active and self.stopped,
             'relay_delayed': active and self.ep_delayed,
+            'relay_held_until': self.held_until if not active and self.relay.on and t < self.held_until else None,
             'test_active': t < self.test_until,
             'quiet': quiet,
             'quiet_reason': reason,
@@ -119,19 +126,24 @@ class Alert:
             'quiet_to': self.quiet_to,
             'relay_delay_s': self.relay_delay_s,
             'bark_gap_s': self.bark_gap_s,
+            'relay_hold_s': self.relay_hold_s,
         }
 
     def update(self, score: float, episode_start: float | None, barked_s: float = 0.0) -> None:
         """Called every audio hop with the latest score, the open episode's start (None when idle)
         and how long it has barked so far."""
         with self.lock:
+            t = self.clock()
             self.score = score
+            if episode_start is None and self.episode_start is not None:  # the episode ended
+                if not self.ep_delayed and not self.stopped and not self._quiet(t)[0]:
+                    self.held_until = t + self.relay_hold_s
             if episode_start is not None and episode_start != self.episode_start:
                 self.stopped = self.ep_quiet = False
-                self.ep_delayed = True
+                self.ep_delayed = t >= self.held_until  # inside the hold: on at once
             self.episode_start = episode_start
             self.barked_s = barked_s
-            self._apply(self.clock())
+            self._apply(t)
 
     def episode_flags(self) -> tuple[bool, bool, bool]:
         """(quiet, relay_stopped, relay_delayed) for the episode that is open or just closed. Read before the next update()."""
@@ -146,7 +158,8 @@ class Alert:
         with self.lock:
             t = self.clock()
             if self.relay.on and t >= self.test_until:
-                self.stopped = True
+                self.stopped = self.episode_start is not None
+                self.held_until = 0.0
             return self._state(t)
 
     def test(self) -> dict:
@@ -169,8 +182,11 @@ class Alert:
             self.override = None
             return self._state(self.clock())
 
-    def set_timing(self, relay_delay_s: float | None = None, bark_gap_s: float | None = None) -> dict:
+    def set_timing(self, relay_delay_s: float | None = None, bark_gap_s: float | None = None,
+                   relay_hold_s: float | None = None) -> dict:
         with self.lock:
+            if relay_hold_s is not None:
+                self.relay_hold_s = relay_hold_s
             if relay_delay_s is not None:
                 self.relay_delay_s = relay_delay_s
             if bark_gap_s is not None:

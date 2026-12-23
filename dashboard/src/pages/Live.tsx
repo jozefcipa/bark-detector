@@ -16,9 +16,10 @@ function status(t: TFunction, s: State, last: Episode | undefined): [string, str
       : t('live.relayDelayed', { count: s.relay_delay_s })
     return [t('live.barkingTitle'), `${t('live.startedAt', { time: fmtTime(s.episode_start) })} ${relay}`]
   }
-  return [t('live.quietTitle'), last
+  const held = s.relay_held_until === null ? '' : ` ${t('live.relayHeld', { time: fmtTime(s.relay_held_until) })}`
+  return [t('live.quietTitle'), (last
     ? t('live.lastBark', { time: fmtWhen(last.end_ts), duration: fmtDuration(last.duration_s) })
-    : t('live.noneRecent')]
+    : t('live.noneRecent')) + held]
 }
 
 function quietText(t: TFunction, s: State) {

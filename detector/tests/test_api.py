@@ -122,7 +122,7 @@ class TestApi(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(set(s), {'barking', 'episode_start', 'score', 'relay_on', 'relay_stopped', 'test_active',
                                   'relay_delayed', 'quiet', 'quiet_reason', 'quiet_until', 'quiet_from', 'quiet_to',
-                                  'relay_delay_s', 'bark_gap_s'})
+                                  'relay_delay_s', 'bark_gap_s', 'relay_held_until', 'relay_hold_s'})
 
     def test_info(self):
         status, info = self.call('/api/info')
@@ -169,11 +169,12 @@ class TestApi(unittest.TestCase):
         self.assertEqual(self.call('/api/settings', 'PUT', {'quiet_from': '25:00', 'quiet_to': '07:00'})[0], 400)
         status, s = self.call('/api/settings', 'PUT', {'quiet_from': '21:30', 'quiet_to': '06:45'})
         self.assertEqual((status, s['quiet_from'], s['quiet_to']), (200, '21:30', '06:45'))
-        status, s = self.call('/api/settings', 'PUT', {'relay_delay_s': 8, 'bark_gap_s': 4.5})
-        self.assertEqual((status, s['relay_delay_s'], s['bark_gap_s'], s['quiet_from']), (200, 8, 4.5, '21:30'))
+        status, s = self.call('/api/settings', 'PUT', {'relay_delay_s': 8, 'bark_gap_s': 4.5, 'relay_hold_s': 45})
+        self.assertEqual((status, s['relay_delay_s'], s['bark_gap_s'], s['relay_hold_s'], s['quiet_from']),
+                         (200, 8, 4.5, 45, '21:30'))
         self.assertEqual(self.store.settings(),
-                         {'quiet_from': '21:30', 'quiet_to': '06:45', 'relay_delay_s': '8', 'bark_gap_s': '4.5'})
-        for body in [{}, {'relay_delay_s': 31}, {'relay_delay_s': True}, {'bark_gap_s': 0}, {'quiet_from': '21:30'}]:
+                         {'quiet_from': '21:30', 'quiet_to': '06:45', 'relay_delay_s': '8', 'bark_gap_s': '4.5', 'relay_hold_s': '45'})
+        for body in [{}, {'relay_delay_s': 31}, {'relay_delay_s': True}, {'bark_gap_s': 0}, {'relay_hold_s': 61}, {'quiet_from': '21:30'}]:
             self.assertEqual(self.call('/api/settings', 'PUT', body)[0], 400, body)
 
     def test_bad_json_and_unknown_routes(self):

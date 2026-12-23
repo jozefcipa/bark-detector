@@ -12,7 +12,7 @@ from pathlib import Path
 from .episodes import Episode
 
 # Until first saved in the dashboard
-DEFAULT_SETTINGS = {'quiet_from': '22:00', 'quiet_to': '07:00', 'relay_delay_s': '5', 'bark_gap_s': '3'}
+DEFAULT_SETTINGS = {'quiet_from': '22:00', 'quiet_to': '07:00', 'relay_delay_s': '5', 'bark_gap_s': '3', 'relay_hold_s': '0'}
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS episodes (
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS hits (
 CREATE INDEX IF NOT EXISTS hits_ts ON hits(ts);
 
 CREATE TABLE IF NOT EXISTS settings (  -- values edited in the dashboard
-  key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to, relay_delay_s, bark_gap_s
+  key    TEXT PRIMARY KEY,             -- quiet_from, quiet_to, relay_delay_s, bark_gap_s, relay_hold_s
   value  TEXT NOT NULL
 );
 

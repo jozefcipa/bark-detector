@@ -126,6 +126,48 @@ class TestAlert(unittest.TestCase):
         self.assertTrue(self.relay.on)
         self.assertEqual(self.alert.episode_flags(), (False, False, False))
 
+    def test_hold_keeps_the_relay_on_after_the_episode(self):
+        self.alert.set_timing(relay_delay_s=5, relay_hold_s=30)
+        start = self.clock.t
+        self.alert.update(0.9, start, 6)
+        self.assertTrue(self.relay.on)
+        self.tick(1, None)  # episode ends: held for 30 s
+        self.assertTrue(self.relay.on)
+        self.assertEqual(self.alert.state()['relay_held_until'], self.clock.t + 30)
+        self.tick(20, None)
+        self.assertTrue(self.relay.on)
+        second = self.clock.t
+        self.alert.update(0.9, second, 0.5)  # a new episode inside the hold: on at once, no delay
+        self.assertTrue(self.relay.on)
+        self.assertEqual(self.alert.episode_flags(), (False, False, False))
+        self.tick(15, second)
+        self.tick(0, None)  # its end starts the hold over
+        self.tick(29, None)
+        self.assertTrue(self.relay.on)
+        self.tick(1, None)
+        self.assertFalse(self.relay.on)
+        self.assertIsNone(self.alert.state()['relay_held_until'])
+
+    def test_no_hold_after_a_short_or_stopped_episode(self):
+        self.alert.set_timing(relay_delay_s=5, relay_hold_s=30)
+        self.alert.update(0.9, self.clock.t, 2)  # too short to turn the relay on
+        self.tick(1, None)
+        self.assertFalse(self.relay.on)
+        self.alert.update(0.9, self.clock.t, 6)
+        self.alert.stop()
+        self.tick(1, None)
+        self.assertFalse(self.relay.on)
+
+    def test_stop_ends_the_hold(self):
+        self.alert.set_timing(relay_hold_s=30)
+        self.tick(0, self.clock.t)
+        self.tick(1, None)
+        self.assertTrue(self.relay.on)
+        s = self.alert.stop()
+        self.assertFalse(s['relay_on'])
+        self.tick(1, self.clock.t)  # the next episode isn't stopped
+        self.assertTrue(self.relay.on)
+
     def test_relay_waits_for_the_delay(self):
         self.alert.set_timing(relay_delay_s=5)
         start = self.clock.t

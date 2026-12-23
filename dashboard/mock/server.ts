@@ -12,8 +12,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const CODE = 'dev'
 const COOKIE_MAX_AGE = 60 * DAY
 
-const settings = { quiet_from: '22:00', quiet_to: '07:00', relay_delay_s: 5, bark_gap_s: 3 }
-const TIMING = { relay_delay_s: [0, 30], bark_gap_s: [1, 10] } as const  // (min, max) seconds, like web.py
+const settings = { quiet_from: '22:00', quiet_to: '07:00', relay_delay_s: 5, bark_gap_s: 3, relay_hold_s: 0 }
+const TIMING = { relay_delay_s: [0, 30], bark_gap_s: [1, 10], relay_hold_s: [0, 60] } as const  // (min, max) seconds, like web.py
 const info: Info = { commit: 'mock', started_at: nowTs() }
 let override: boolean | null = null
 let overrideUntil = 0
@@ -59,6 +59,9 @@ function state(): State {
   const episodeStart = barking ? t - cycle : null
   const relayStopped = episodeStart !== null && stoppedEpisode === episodeStart
   const relayDelayed = barking && cycle < settings.relay_delay_s
+  // after the 20 s episode the relay stays on for relay_hold_s, unless quiet or stopped
+  const heldUntil = t - cycle + 20 + settings.relay_hold_s
+  const held = !barking && t < heldUntil && !quiet && stoppedEpisode !== t - cycle
   const testActive = t < testUntil
   // A manual override lasts until the next boundary, after which the schedule keeps the same
   // state until the boundary after that, so the visible state flips at b[1]
@@ -67,9 +70,10 @@ function state(): State {
     barking,
     episode_start: episodeStart,
     score: barking ? 0.6 + Math.random() * 0.35 : Math.random() * 0.15,
-    relay_on: testActive || (barking && !relayDelayed && !quiet && !relayStopped),
+    relay_on: testActive || (barking && !relayDelayed && !quiet && !relayStopped) || held,
     relay_stopped: relayStopped,
     relay_delayed: relayDelayed,
+    relay_held_until: held ? heldUntil : null,
     test_active: testActive,
     quiet,
     quiet_reason: override !== null ? 'manual' : scheduled ? 'schedule' : null,
@@ -155,7 +159,8 @@ createServer(async (req, res) => {
   if (route === 'POST /api/relay/stop') {
     const s = state()
     if (s.relay_on && !s.test_active) {
-      stoppedEpisode = s.episode_start
+      const t = nowTs()
+      stoppedEpisode = t - (t % 90)  // the open episode, or the one whose hold is running
     }
     return send(200, state())
   }
