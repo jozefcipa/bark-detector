@@ -25,6 +25,8 @@
     "connecting": "Connecting to the detector…",
     "testingTitle": "Testing the relay",
     "testingDetail": "It turns off again in a few seconds.",
+    "micTitle": "Microphone not available",
+    "micDetail": "Barking isn't being detected. The detector keeps trying to reconnect; check the USB microphone.",
     "barkingTitle": "Barking now",
     "startedAt": "Started at {{time}}.",
     "relayOn": "The relay is on.",

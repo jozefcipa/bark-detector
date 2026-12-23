@@ -67,6 +67,7 @@ function state(): State {
   // state until the boundary after that, so the visible state flips at b[1]
   const b = boundaries(t)
   return {
+    mic_ok: true,
     barking,
     episode_start: episodeStart,
     score: barking ? 0.6 + Math.random() * 0.35 : Math.random() * 0.15,

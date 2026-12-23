@@ -9,6 +9,9 @@ function status(t: TFunction, s: State, last: Episode | undefined): [string, str
   if (s.test_active) {
     return [t('live.testingTitle'), t('live.testingDetail')]
   }
+  if (!s.mic_ok) {
+    return [t('live.micTitle'), t('live.micDetail')]
+  }
   if (s.barking && s.episode_start !== null) {
     const relay = s.relay_on ? t('live.relayOn')
       : s.quiet ? t('live.relayQuiet')

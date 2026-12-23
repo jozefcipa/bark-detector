@@ -25,6 +25,8 @@
     "connecting": "Pripájam sa k detektoru…",
     "testingTitle": "Test relé",
     "testingDetail": "O pár sekúnd sa znova vypne.",
+    "micTitle": "Mikrofón nie je dostupný",
+    "micDetail": "Štekanie sa práve nezaznamenáva. Detektor sa stále pokúša znova pripojiť, skontrolujte USB mikrofón.",
     "barkingTitle": "Pes šteká",
     "startedAt": "Začal o {{time}}.",
     "relayOn": "Relé je zapnuté.",

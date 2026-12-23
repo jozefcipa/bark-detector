@@ -83,6 +83,7 @@ class Alert:
         self.ep_quiet = False  # quiet at any point during the current episode
         self.test_until = 0.0
         self.score = 0.0
+        self.mic_ok = True  # the audio loop has the mic open
 
     def _quiet(self, t: float) -> tuple[bool, str | None, float | None]:
         if self.override is not None and t >= self.override_until:
@@ -112,6 +113,7 @@ class Alert:
         quiet, reason, until = self._quiet(t)
         active = self.episode_start is not None
         return {
+            'mic_ok': self.mic_ok,
             'barking': active,
             'episode_start': self.episode_start,
             'score': self.score,
@@ -145,6 +147,10 @@ class Alert:
             self.episode_start = episode_start
             self.barked_s = barked_s
             self._apply(t)
+
+    def set_mic(self, ok: bool) -> None:
+        with self.lock:
+            self.mic_ok = ok
 
     def episode_flags(self) -> tuple[bool, bool, bool]:
         """(quiet, relay_stopped, relay_delayed) for the episode that is open or just closed. Read before the next update()."""

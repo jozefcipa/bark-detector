@@ -72,7 +72,7 @@ relay_on = test_active
 
 The controls (Stop, quiet schedule + manual override, Test) are described in `dashboard/README.md`.
 
-`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 26, active high by default), forced off at start-up. The status LED is on BCM pin 14 (also UART TX, so the serial port stays off). On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
+`Relay` drives the pin with `gpiozero.OutputDevice` (BCM pin 26, active high by default), forced off at start-up. The status LED is on BCM pin 14 (also UART TX, so the serial port stays off). If the mic can't be opened or drops out, `listen.py` closes any open episode, sets `alert.mic_ok = False` (the Live page says so) and retries every 5 s, re-initialising PortAudio so a re-plugged card is found; the dashboard and buttons keep working. On SIGTERM (systemd stop) the process exits normally so gpiozero releases the pin. Without gpiozero (a laptop), relay changes are only logged: `relay on` / `relay off`. `Alert` takes the clock and the `Relay` as parameters, so the tests run whole nights in microseconds with a fake relay.
 
 ## Storage
 
@@ -93,7 +93,7 @@ Writes happen only when an episode closes or settings change. Every call opens i
 |---|---|
 | `POST /api/login` | `{"code": "..."}`: `204` and sets the code as the `code` cookie, `401` for an unknown code |
 | `GET /api/info` | deployed commit (from `[build]` in the config, which the `app` role writes; null on a laptop), detector start time for the uptime |
-| `GET /api/state` | barking?, open episode's start, current bark score, relay on?, held after the episode until?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours, timing |
+| `GET /api/state` | mic ok?, barking?, open episode's start, current bark score, relay on?, held after the episode until?, stopped?, test running?, quiet? (why: `schedule` / `manual`, until when), quiet hours, timing |
 | `GET /api/episodes?from=&to=` | episodes overlapping a range (unix seconds; default last 24 h) |
 | `GET /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | per local day: episode count and barking seconds (inclusive, default last 30 days, max 366) |
 | `POST /api/relay/stop` | Stop relay for the current episode |
@@ -154,4 +154,4 @@ Code, model, config or unit changes restart the service; a dashboard-only change
 - **Python.** LiteRT, numpy, sounddevice and gpiozero are all first-class there; there's no good LiteRT runtime for Node.js on ARM.
 - **SQLite, not InfluxDB.** A busy day is ~50 episodes, InfluxDB idles at 100–200 MB RAM, and the main query ("episodes between A and B") is plain SQL. SQLite is in Python's standard library and costs nothing when idle.
 - **API in the same process as the detector.** The buttons drive the relay and the live view needs the current score; inside one process both are plain memory reads behind a lock, with no IPC. **Flask** over FastAPI: the detector is synchronous and runs the server on a thread, which is Flask's model; FastAPI would add uvicorn, an async event loop beside the blocking audio loop, and pydantic, for 7 small endpoints.
-- **SD-card friendly.** No continuous audio recording, logs to a size-capped journald, database writes only when an episode closes or settings change.
+- **SD-card friendly.** No continuous audio recording, logs to a size-capped journald (on disk: Raspberry Pi OS keeps it in RAM by default, which lost a crash's traceback), database writes only when an episode closes or settings change.

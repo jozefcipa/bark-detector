@@ -122,7 +122,7 @@ class TestApi(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(set(s), {'barking', 'episode_start', 'score', 'relay_on', 'relay_stopped', 'test_active',
                                   'relay_delayed', 'quiet', 'quiet_reason', 'quiet_until', 'quiet_from', 'quiet_to',
-                                  'relay_delay_s', 'bark_gap_s', 'relay_held_until', 'relay_hold_s'})
+                                  'relay_delay_s', 'bark_gap_s', 'relay_held_until', 'relay_hold_s', 'mic_ok'})
 
     def test_info(self):
         status, info = self.call('/api/info')

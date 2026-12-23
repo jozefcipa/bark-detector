@@ -4,6 +4,7 @@ import { nowTs } from './time'
 // API contract with the Python detector (see README, section 7). Timestamps are unix seconds.
 
 export type State = {
+  mic_ok: boolean                   // false while the detector can't open the microphone (it keeps retrying)
   barking: boolean
   episode_start: number | null      // start of the ongoing episode
   score: number                     // latest bark score, 0..1
