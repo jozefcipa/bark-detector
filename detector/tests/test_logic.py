@@ -197,6 +197,8 @@ class TestLed(unittest.TestCase):
     def test_fast_blinks_only_while_barking(self):
         old, led.BLINK_S = led.BLINK_S, 0.005
         self.addCleanup(setattr, led, 'BLINK_S', old)
+        old_startup, led.STARTUP_S = led.STARTUP_S, 0  # skip the start-up minute
+        self.addCleanup(setattr, led, 'STARTUP_S', old_startup)
         blinks = []
         lamp = led.Led.__new__(led.Led)  # skip gpiozero
         lamp.barking = False
@@ -212,6 +214,22 @@ class TestLed(unittest.TestCase):
         after = len(blinks)
         time.sleep(0.1)
         self.assertEqual(len(blinks), after)
+
+    def test_startup_minute_blinks_often(self):
+        olds = led.BLINK_S, led.STARTUP_S, led.STARTUP_HEARTBEAT_S
+        led.BLINK_S, led.STARTUP_S, led.STARTUP_HEARTBEAT_S = 0.005, 0.2, 0.05
+        self.addCleanup(lambda: (setattr(led, 'BLINK_S', olds[0]), setattr(led, 'STARTUP_S', olds[1]),
+                                 setattr(led, 'STARTUP_HEARTBEAT_S', olds[2])))
+        blinks = []
+        lamp = led.Led.__new__(led.Led)
+        lamp.barking = False
+        lamp.device = SimpleNamespace(on=lambda: blinks.append(1), off=lambda: None)
+        threading.Thread(target=lamp._run, args=(1000,), daemon=True).start()
+        time.sleep(0.25)
+        self.assertGreaterEqual(len(blinks), 3 + 2)  # start-up, then a few fast heartbeats
+        after = len(blinks)
+        time.sleep(0.15)
+        self.assertEqual(len(blinks), after)  # past the start-up minute: the slow heartbeat
 
 
 if __name__ == '__main__':

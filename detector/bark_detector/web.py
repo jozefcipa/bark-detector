@@ -27,7 +27,8 @@ def create_app(static: str, alert: Alert, store: Store, build: dict | None = Non
     app = Flask(__name__, static_folder=None)
     app.config['MAX_CONTENT_LENGTH'] = 4096
     static = os.path.abspath(static)
-    info = {'commit': (build or {}).get('commit'), 'started_at': time.time()}
+    commit = (build or {}).get('commit')
+    started = time.monotonic()  # not time.time(): the clock may jump when NTP syncs after boot
 
     # Access codes: every /api route but login needs a valid code cookie. The app shell stays public.
     @app.before_request
@@ -69,7 +70,7 @@ def create_app(static: str, alert: Alert, store: Store, build: dict | None = Non
 
     @app.get('/api/info')
     def get_info():
-        return info
+        return {'commit': commit, 'started_at': time.time() - (time.monotonic() - started)}
 
     @app.get('/api/episodes')
     def episodes():

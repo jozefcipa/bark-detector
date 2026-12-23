@@ -58,7 +58,7 @@ Two modules split the job:
 - **`alert.py`** (`Alert`) decides **when** the relay should be on: the rule below, the quiet schedule and override, Stop and Test, and the flags saved with each episode. It's thread-safe: the audio loop and web requests both call it.
 - **`relay.py`** (`Relay`) only drives the GPIO pin: `set(on)`. It knows nothing about barking or quiet hours.
 
-A separate status LED (`led.py`, `Led`) shows the detector is alive: 3 blinks at start, then 1 every `heartbeat_s` (30 s) from its own thread, and 2.5 blinks a second while an episode is open and has reached `min_hits` (2), so a single stray hit doesn't trigger it (the audio loop sets `led.barking` every hop). It never follows the relay: it blinks for barking in quiet mode too.
+A separate status LED (`led.py`, `Led`) shows the detector is alive: 3 blinks at start, 1 every 5 s for the first minute, then 1 every `heartbeat_s` (30 s) from its own thread, and 2.5 blinks a second while an episode is open and has reached `min_hits` (2), so a single stray hit doesn't trigger it (the audio loop sets `led.barking` every hop). It never follows the relay: it blinks for barking in quiet mode too.
 
 `Alert` applies one rule on every 0.5 s hop and immediately on every button press:
 

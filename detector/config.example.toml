@@ -20,7 +20,7 @@ max_episode_s = 600
 pin = 26                   # BCM numbering; without gpiozero (laptop) relay changes are only logged
 active_high = true
 
-[led]                      # status LED: 3 blinks at start, then 1 every heartbeat_s (0: none), fast while barking
+[led]                      # status LED: 3 blinks at start, 1 every 5 s for a minute, then 1 every heartbeat_s (0: none), fast while barking
 pin = 14
 active_high = true
 heartbeat_s = 30

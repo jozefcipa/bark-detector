@@ -25,4 +25,4 @@ relay_pin: 26                 # BCM (physical pin 37, GND on 39)
 relay_active_high: true
 led_pin: 14                   # status LED, BCM (physical pin 8, GND on 6); GPIO14 is UART TX, so UART must stay off
 led_active_high: true
-led_heartbeat_s: 30           # 3 blinks at start, then 1 every 30 s; fast while barking
+led_heartbeat_s: 30           # 3 blinks at start, 1 every 5 s for a minute, then 1 every 30 s; fast while barking

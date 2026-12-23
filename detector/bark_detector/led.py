@@ -6,6 +6,8 @@ import time
 
 log = logging.getLogger('bark_detector')
 BLINK_S = 0.2
+STARTUP_S = 60  # right after start: a blink every STARTUP_HEARTBEAT_S, so it's obvious the detector came up
+STARTUP_HEARTBEAT_S = 5
 
 
 class Led:
@@ -18,7 +20,8 @@ class Led:
             self.device = None
             return
         self.device = OutputDevice(pin, active_high=active_high, initial_value=False)
-        log.info('status LED: 3 blinks, then 1 every %g s, fast while barking', heartbeat_s)
+        log.info('status LED: 3 blinks, 1 every %g s for %g s, then 1 every %g s, fast while barking',
+                 STARTUP_HEARTBEAT_S, STARTUP_S, heartbeat_s)
         threading.Thread(target=self._run, args=(heartbeat_s,), daemon=True, name='led').start()
 
     def blink(self, n: int) -> None:
@@ -30,11 +33,14 @@ class Led:
             self.device.off()
 
     def _run(self, heartbeat_s: float) -> None:
-        """3 blinks at start; then 2.5 blinks a second while barking, else 1 every heartbeat_s (0: none)."""
+        """3 blinks at start; then 2.5 blinks a second while barking, else 1 every STARTUP_HEARTBEAT_S
+        for the first STARTUP_S, then 1 every heartbeat_s (0: none)."""
         self.blink(3)
-        last = time.monotonic()
+        start = last = time.monotonic()
         while True:
-            if self.barking or (heartbeat_s and time.monotonic() - last >= heartbeat_s):
+            now = time.monotonic()
+            period = STARTUP_HEARTBEAT_S if now - start < STARTUP_S else heartbeat_s
+            if self.barking or (period and now - last >= period):
                 self.blink(1)
                 last = time.monotonic()
             time.sleep(BLINK_S)
