@@ -14,17 +14,17 @@
 
 | Role | Does |
 |---|---|
-| `base` | apt upgrade, timezone + NTP, journald capped at 50 MB, hardware watchdog, Tailscale installed |
+| `base` | apt upgrade, timezone + NTP, journald on disk capped at 50 MB, hardware watchdog, Tailscale installed |
 | `audio` | the `bark_mic` ALSA device (48 → 16 kHz, shareable), mic gain, auto gain control off |
 | `app` | the detector as the `bark-detector` systemd service: starts on boot once the clock is synced, restarts on failure, database in `/var/lib/bark-detector` |
 
-All settings live in `group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `min_hits`; the pause between barks is a dashboard setting), and `detector_verbose` for a calibration run: near misses (bark score 0.1+, with the top class) and a per-minute max go to `/var/lib/bark-detector/calibration.log`, since the Pi's journal lives in RAM. Change them there, then `just provision` / `just deploy`.
+All settings live in `group_vars/all.yml`: mic gain and the detector's calibration values (`threshold`, `rms_floor`, `min_hits`; the pause between barks is a dashboard setting), and `detector_verbose` for a calibration run: near misses (bark score 0.1+, with the top class) and a per-minute max go to `/var/lib/bark-detector/calibration.log`, kept apart from the journal. Change them there, then `just provision` / `just deploy`.
 
 ## Power cuts
 
 The Pi has no power button and may lose power at any time. That's fine:
 
-- The database (SQLite, WAL) survives a cut; at worst the episode still in progress is lost. Writes are rare: no audio is recorded, the journal lives in RAM, and the database is written only when an episode closes or settings change.
+- The database (SQLite, WAL) survives a cut; at worst the episode still in progress is lost. Writes are rare: no audio is recorded, the journal is small (on disk, capped at 50 MB, so a crash's log survives the reboot), and the database is written only when an episode closes or settings change.
 - With no power the relay pin drops low (off); at start-up the detector forces it off.
 - The Pi has no clock battery, so the detector waits for NTP before starting: otherwise it would timestamp episodes and pick quiet hours by the stale time saved at shutdown. Without internet at boot it waits until the network is back.
 - The hardware watchdog reboots the Pi if the system hangs.

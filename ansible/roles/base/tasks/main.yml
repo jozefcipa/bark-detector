@@ -43,11 +43,14 @@
     state: directory
     mode: '0755'
 
-- name: Cap journald size
+# Raspberry Pi OS keeps the journal in RAM only (40-rpi-volatile-storage.conf), so a crash's traceback
+# was gone after the reboot that fixed it. Keep it on disk, capped; this drop-in sorts after the Pi's.
+- name: Keep journald on disk, capped
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/size.conf
     content: |
       [Journal]
+      Storage=persistent
       SystemMaxUse={{ journald_max_use }}
     mode: '0644'
   notify: restart journald
