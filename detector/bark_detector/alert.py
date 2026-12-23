@@ -7,7 +7,8 @@
 barked_s is how long the open episode has been barking so far (its duration if it closed now),
 so short outbursts never turn the relay on. When an episode that had the relay on ends, the relay
 stays on for relay_hold_s more (held_until); an episode starting inside that time keeps it on
-without waiting for relay_delay_s, and its end starts the hold over. Stop ends the hold too. bark_gap_s (the longest pause that still counts as one
+without waiting for relay_delay_s, and its end starts the hold over if it was kept (not dropped as
+a stray hit). Stop ends the hold too. bark_gap_s (the longest pause that still counts as one
 episode) is only kept here with the other dashboard settings; the audio loop hands it to the tracker.
 
 quiet comes from the nightly schedule, or from a manual override that lasts until the next
@@ -129,14 +130,14 @@ class Alert:
             'relay_hold_s': self.relay_hold_s,
         }
 
-    def update(self, score: float, episode_start: float | None, barked_s: float = 0.0) -> None:
-        """Called every audio hop with the latest score, the open episode's start (None when idle)
-        and how long it has barked so far."""
+    def update(self, score: float, episode_start: float | None, barked_s: float = 0.0, kept: bool = False) -> None:
+        """Called every audio hop with the latest score, the open episode's start (None when idle),
+        how long it has barked so far, and whether an episode was kept (saved) on this hop."""
         with self.lock:
             t = self.clock()
             self.score = score
             if episode_start is None and self.episode_start is not None:  # the episode ended
-                if not self.ep_delayed and not self.stopped and not self._quiet(t)[0]:
+                if kept and not self.ep_delayed and not self.stopped and not self._quiet(t)[0]:
                     self.held_until = t + self.relay_hold_s
             if episode_start is not None and episode_start != self.episode_start:
                 self.stopped = self.ep_quiet = False

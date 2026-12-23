@@ -113,14 +113,16 @@ def listen(cfg: dict) -> None:
             score = score_window(model, window, rms_floor, stats)
             # hits are window starts: a pause of bark_gap_s silence means that much after the last hit window
             tracker.calm_s = alert.bark_gap_s + WINDOW_S
-            if ep := track(tracker, ts, score, threshold):
+            ep = track(tracker, ts, score, threshold)
+            if ep:
                 # flags still describe the closed episode: alert.update() below resets them on the next start.
                 # Saved off the audio thread: an SD-card fsync can stall for most of a second and overflow
                 # the mic buffer. Not a daemon, so a SIGTERM exit still finishes the write.
                 threading.Thread(target=store.save_episode, args=(ep, *alert.episode_flags()),
                                  name='save-episode').start()
             cur = tracker.current
-            alert.update(score, cur.start if cur else None, cur.last_hit + WINDOW_S - cur.start if cur else 0.0)
+            alert.update(score, cur.start if cur else None, cur.last_hit + WINDOW_S - cur.start if cur else 0.0,
+                         kept=ep is not None)
             # from min_hits on, like a kept episode: a single stray hit doesn't set it blinking
             led.barking = cur is not None and len(cur.hits) >= tracker.min_hits
             stats.maybe_report()

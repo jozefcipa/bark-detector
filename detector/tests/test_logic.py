@@ -99,9 +99,9 @@ class TestAlert(unittest.TestCase):
         self.relay = FakeRelay()
         self.alert = Alert(self.relay, '22:00', '07:00', clock=lambda: self.clock.t)
 
-    def tick(self, seconds: float, episode_start: float | None) -> None:
+    def tick(self, seconds: float, episode_start: float | None, kept: bool = True) -> None:
         self.clock.t += seconds
-        self.alert.update(0.9 if episode_start else 0.0, episode_start)
+        self.alert.update(0.9 if episode_start else 0.0, episode_start, kept=kept)
 
     def test_on_for_the_whole_episode(self):
         self.assertFalse(self.relay.on)
@@ -147,6 +147,18 @@ class TestAlert(unittest.TestCase):
         self.tick(1, None)
         self.assertFalse(self.relay.on)
         self.assertIsNone(self.alert.state()['relay_held_until'])
+
+    def test_stray_hit_inside_the_hold_does_not_restart_it(self):
+        self.alert.set_timing(relay_hold_s=30)
+        self.tick(0, self.clock.t)
+        self.tick(1, None)  # held until now + 30
+        self.tick(10, self.clock.t)  # a single stray hit opens an episode...
+        self.assertTrue(self.relay.on)
+        self.tick(4, None, kept=False)  # ...that is dropped
+        self.tick(15, None)
+        self.assertTrue(self.relay.on)
+        self.tick(1, None)  # the original hold is over
+        self.assertFalse(self.relay.on)
 
     def test_no_hold_after_a_short_or_stopped_episode(self):
         self.alert.set_timing(relay_delay_s=5, relay_hold_s=30)

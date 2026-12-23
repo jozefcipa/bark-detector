@@ -68,7 +68,7 @@ relay_on = test_active
           and ((episode_active and barked_s >= relay_delay_s) or now < held_until))
 ```
 
-`barked_s` is the open episode's duration so far (latest hit + one window − start), so a short outburst (episode active only because of the calm wait) never turns the relay on. Once on, it stays on for the rest of the episode, then for `relay_hold_s` more (`held_until`; an episode starting inside the hold is on at once and starts it over when it ends; Stop clears it). `relay_delay_s` (default 5 s), `bark_gap_s` (the longest silence inside one episode, default 3 s) and `relay_hold_s` (default 0) are dashboard settings; `Alert` keeps them, and the audio loop sets `tracker.calm_s = bark_gap_s + WINDOW_S` every hop.
+`barked_s` is the open episode's duration so far (latest hit + one window − start), so a short outburst (episode active only because of the calm wait) never turns the relay on. Once on, it stays on for the rest of the episode, then for `relay_hold_s` more (`held_until`; an episode starting inside the hold is on at once and, if kept (not dropped for too few hits), starts it over when it ends; Stop clears it). `relay_delay_s` (default 5 s), `bark_gap_s` (the longest silence inside one episode, default 3 s) and `relay_hold_s` (default 0) are dashboard settings; `Alert` keeps them, and the audio loop sets `tracker.calm_s = bark_gap_s + WINDOW_S` every hop.
 
 The controls (Stop, quiet schedule + manual override, Test) are described in `dashboard/README.md`.
 
