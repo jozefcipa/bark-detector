@@ -927,6 +927,8 @@ a.cal-day:hover {
 .segmented span {
   display: block;
   padding: 0.45rem 1rem;
+  white-space: nowrap;
+  text-align: center;
   border-radius: 9px;
   font-weight: 600;
   color: var(--muted);
@@ -987,6 +989,19 @@ a.cal-day:hover {
 
 /* Small screens */
 @media (max-width: 760px) {
+  /* full width, tighter: "Podľa systému" stays on one line */
+  .segmented {
+    display: flex;
+  }
+
+  .segmented label {
+    flex: 1 1 auto;
+  }
+
+  .segmented span {
+    padding-inline: 0.5rem;
+  }
+
   h1 {
     font-size: var(--step-2);
   }
@@ -1168,4 +1183,11 @@ a.cal-day:hover {
 /* keep the end of the page scrollable out from under the banner */
 .app:has(.install-banner) {
   padding-bottom: 9rem;
+}
+
+/* Narrowest phones (320 px): smaller segment text so the theme picker still fits on one line */
+@media (max-width: 359px) {
+  .segmented span {
+    font-size: 0.875rem;
+  }
 }
