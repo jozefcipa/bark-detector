@@ -205,7 +205,7 @@ class TestLed(unittest.TestCase):
         lamp.device = SimpleNamespace(on=lambda: blinks.append(1), off=lambda: None)
         threading.Thread(target=lamp._run, args=(1000,), daemon=True).start()
         time.sleep(0.1)
-        self.assertEqual(len(blinks), 3)  # start-up, then nothing until the heartbeat
+        self.assertEqual(len(blinks), 1)  # one at start, then nothing until the heartbeat
         lamp.barking = True
         time.sleep(0.2)
         self.assertGreater(len(blinks), 8)
@@ -226,7 +226,7 @@ class TestLed(unittest.TestCase):
         lamp.device = SimpleNamespace(on=lambda: blinks.append(1), off=lambda: None)
         threading.Thread(target=lamp._run, args=(1000,), daemon=True).start()
         time.sleep(0.25)
-        self.assertGreaterEqual(len(blinks), 3 + 2)  # start-up, then a few fast heartbeats
+        self.assertGreaterEqual(len(blinks), 3)  # a few fast heartbeats
         after = len(blinks)
         time.sleep(0.15)
         self.assertEqual(len(blinks), after)  # past the start-up minute: the slow heartbeat
